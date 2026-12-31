@@ -163,11 +163,18 @@ public class UT99Match : UdonSharpBehaviour
                 if(guns[i]>=0 && Utilities.IsValid(p) && Time.time>=canTouchAt[i]) Touch(i,p.GetPosition());
             }
         }
+        bool scored=previousRed!=scores[0] || previousBlue!=scores[1];
+        for(int team=0;team<2;team++) {
+            if(previousCarrier[team]!=carriers[team] && !scored) inventory.Cue(carriers[team]>0 ? 16 : 17);
+            previousCarrier[team]=carriers[team];
+        }
         if(previousRed!=scores[0] || previousBlue!=scores[1]) {
+            inventory.Cue(18);
             inventory.Notify(previousRed!=scores[0] ? "Red captured the flag" : "Blue captured the flag");
             previousRed=scores[0]; previousBlue=scores[1];
         }
     }
+    private int[] previousCarrier=new int[2];
     private float retryAt;
     public override void PostLateUpdate()
     {

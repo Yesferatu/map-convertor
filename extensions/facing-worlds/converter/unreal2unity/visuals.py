@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import math
+import struct
 from . import convert, emit, mesh, texture, weapons
 from .progress import update
 
@@ -72,6 +73,31 @@ def flag_geometry(model, units):
     return index, '\n'.join(lines)+'\n'
 
 
+def motion_data(model, units, rest):
+    """Wedge order matches the static OBJ. Store Unity-space positions and UV seams."""
+    count, frames = len(model.wedges), len(model.frames)
+    if not 0 < count <= 16384 or not 0 < frames <= 4096 or not 0 <= rest < frames:
+        raise ValueError('Invalid animation size for '+model.name)
+    data = bytearray(struct.pack('<4s4i', b'FWA1', count, frames, rest, len(model.sequences)))
+    for seq in model.sequences:
+        name = seq['name'].encode('utf8')
+        data.extend(struct.pack('<i', len(name))+name)
+        data.extend(struct.pack('<iif', seq['start'], seq['count'], seq['rate']))
+    for index, u, v in model.wedges:
+        data.extend(struct.pack('<ff', u/255, -v/255))
+    pitch, yaw, roll = model.rot_origin
+    rot = convert.rotator_matrix(-pitch, yaw, -roll)
+    space = convert.Space(units)
+    for frame in model.frames:
+        points = [struct.pack('<fff', *space.point(convert.apply_matrix(rot,
+                  [(v[k]-model.origin[k])*model.scale[k] for k in range(3)]))) for v in frame]
+        for index, _, _ in model.wedges:
+            if not 0 <= index < len(points):
+                raise ValueError('Invalid animated wedge in '+model.name)
+            data.extend(points[index])
+    return bytes(data)
+
+
 def generate(directory, package):
     report = json.loads((directory/'weapon-baseline.json').read_text(encoding='utf-8-sig'))
     units = float(json.loads((directory/'catalog.json').read_text(encoding='utf-8-sig'))['units_per_metre'])
@@ -90,6 +116,7 @@ def generate(directory, package):
         ref = row['defaults']['PlayerViewMesh']
         model = animation(ref)
         frame = pose(model, 'Still')
+        output['FW59_'+name+'.bytes'] = motion_data(model, units, frame)
         update(1, f'{name} / {ref} ready pose {frame}', i, len(weapons.WEAPONS))
         if name == 'Enforcer':
             if frame != 0:
@@ -107,7 +134,9 @@ def generate(directory, package):
     model = animation(ref)
     frame = pose(model, rocket['ProjectileClass']['AnimSequence'])
     output['FW54_'+ref+'.obj'] = replace_positions((models/(ref+'.obj')).read_text(encoding='utf-8'),model,units)
-    index, flag = flag_geometry(animation('newflag'),units)
+    flag_model = animation('newflag')
+    index, flag = flag_geometry(flag_model,units)
+    output['FW59_Flag.bytes'] = motion_data(flag_model, units, index)
     output['FW54_Flag.bytes'] = flag
     update(1, f'Rocket flight pose {frame}, scale {rocket["ProjectileClass"]["DrawScale"]:.4f}, flag pose {index}',len(weapons.WEAPONS),len(weapons.WEAPONS))
     return output
@@ -124,7 +153,7 @@ def prepare(source, tree):
     models = directory/'Models'
     if models.is_symlink() or tree.resolve() not in models.resolve().parents:
         raise ValueError('Unexpected models directory '+str(models))
-    return {models/k:v.encode('utf-8') for k,v in generate(directory,package).items()}
+    return {models/k:(v if isinstance(v, bytes) else v.encode('utf-8')) for k,v in generate(directory,package).items()}
 
 
 def install_additions(project, data):

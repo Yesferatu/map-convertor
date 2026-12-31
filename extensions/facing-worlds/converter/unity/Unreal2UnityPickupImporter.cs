@@ -421,9 +421,9 @@ namespace Unreal2Unity
         {
             if(string.IsNullOrEmpty(sound)) return null;
             var matches=Directory.GetFiles(dir+"Audio","*",SearchOption.AllDirectories).Where(x=>string.Equals(Path.GetFileNameWithoutExtension(x),sound,StringComparison.OrdinalIgnoreCase) && !x.EndsWith(".meta")).ToArray();
-            if(matches.Length!=1) { Debug.LogError("[UT99] Missing or ambiguous sound "+sound); return null; }
+            if(matches.Length!=1) { Debug.LogWarning("[UT99] Using substitute for missing or ambiguous sound "+sound); return null; }
             var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(matches[0].Replace('\\','/'));
-            if(!clip) { Debug.LogError("[UT99] Cannot import sound "+sound); return null; }
+            if(!clip) { Debug.LogWarning("[UT99] Cannot import sound "+sound); return null; }
             var go=Group(obj.transform,name); var source=go.GetComponent<AudioSource>();
             if(!source) source=Undo.AddComponent<AudioSource>(go);
             source.clip=clip; source.playOnAwake=false; source.spatialBlend=0; return source;
@@ -605,7 +605,7 @@ namespace Unreal2Unity
         {
             var player=UnityEngine.Object.FindObjectOfType<UT99Player>();
             if(!Application.isPlaying || !player || player.inventoryWeapons==null || player.inventoryWeapons.Length!=12)
-                throw new InvalidOperationException("Start Play mode in the 5.8 scene first.");
+                throw new InvalidOperationException("Start Play mode in the 5.9 scene first.");
             var behaviour=UdonSharpEditorUtility.GetBackingUdonBehaviour(player);
             if(!behaviour) throw new InvalidOperationException("Missing inventory Udon behaviour");
             behaviour.SendCustomEvent(nameof(UT99Player._TestArsenal));

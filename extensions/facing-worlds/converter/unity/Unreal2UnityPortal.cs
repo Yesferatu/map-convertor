@@ -6,6 +6,7 @@ using VRC.SDKBase;
 [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
 public class Unreal2UnityPortal : UdonSharpBehaviour
 {
+    public UT99Player inventory;
     public Transform landing;
     public Unreal2UnityPortal destination;
     [System.NonSerialized] public bool arriving;
@@ -36,6 +37,7 @@ public class Unreal2UnityPortal : UdonSharpBehaviour
         destination.arriving = true;
         destination.SendCustomEventDelayedSeconds(nameof(CheckArrival), 1f);
         float eyeHeight=player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).position.y-player.GetPosition().y;
+        if(Utilities.IsValid(inventory)) inventory.Cue(13);
         player.TeleportTo(landing.position, landing.rotation);
         if (Utilities.IsValid(arrivalBurst)) {
             if (!Utilities.IsValid(arrivalMaterial)) arrivalMaterial=arrivalBurst.material;

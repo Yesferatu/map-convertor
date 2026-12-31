@@ -143,6 +143,7 @@ public class UT99AutoPickup : UdonSharpBehaviour
             notice="Stealth timer active";
         }
         else return false;
+        inventory.Cue(kind=="ammo" ? 7 : kind=="health" ? 8 : kind=="armor" ? 9 : (kind=="weapon" || kind=="unlimited") ? 6 : 10);
         inventory.Notify(notice);
         return true;
     }

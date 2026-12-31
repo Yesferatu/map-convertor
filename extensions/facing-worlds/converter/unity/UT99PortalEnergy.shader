@@ -84,21 +84,22 @@ Shader "Unreal2Unity/Portal Energy"
                     float y=p.y-.06;
                     float bands=exp2(-57*(y-.11)*(y-.11))+.44*exp2(-390*(y+.11)*(y+.11))+
                                 .26*exp2(-500*(y+.19)*(y+.19));
-                    float wash=.5*exp2(-4*y*y)+.46*bands;
+                    float wash=.68*exp2(-3.8*y*y)+.64*bands;
                     return half4(_Tint.rgb*(wash*distanceFade*pulse*_Strength),0);
                 }
                 float2 p=i.uv.xy*float2(1.42,1.02);
                 float r=length(p);
                 float angle=atan2(p.y,p.x+.00001);
-                float a=angle+3.6*r-t*2.6;
+                float a=angle+4*r-t*3.9;
                 float2 spin=float2(cos(a),sin(a))*r;
-                float haze=cloud(spin*5+t*.45)*.64+cloud(spin*12-t*.57)*.36;
-                float smoke=smoothstep(.28,.83,haze)*(1-smoothstep(.17,.87,r));
-                float streak=.56*exp2(-37*abs(p.y-.05))*(1-smoothstep(.2,1.42,abs(p.x)));
-                float arc=abs(r-.155-.044*sin(a*2+1.5)-.045*(haze-.5));
-                float core=exp2(-53*arc)*smoothstep(-.65,.48,cos(2*a));
-                float glow=1.1*exp2(-7*r)+.8*smoke+streak+1.8*exp2(-24*arc);
-                float3 rgb=_Tint.rgb*glow*pulse+float3(1,.93,.85)*core*1.8;
+                float haze=cloud(spin*6+t*.43)*.65+cloud(spin*16-t*.58)*.35;
+                float smoke=smoothstep(.26,.87,haze)*(1-smoothstep(.09,.63,r));
+                float streak=.72*exp2(-47*abs(p.y))*(1-smoothstep(.09,1.15,abs(p.x)));
+                float arc=abs(r-.105-.034*sin(a*2+1.5)-.064*(haze-.5));
+                float core=exp2(-61*arc)*smoothstep(-.52,.45,cos(2*a));
+                float sparks=pow(saturate(.5+.5*cos(3*a+4*haze)),9)*exp2(-17*abs(r-.127));
+                float glow=1.45*exp2(-6*r)+.65*smoke+streak+1.5*exp2(-29*arc);
+                float3 rgb=_Tint.rgb*glow*pulse+float3(1,.94,.85)*(core*2+sparks);
                 return half4(rgb*_Strength,0);
             }
             ENDCG

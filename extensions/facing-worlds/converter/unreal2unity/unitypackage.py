@@ -204,7 +204,7 @@ def importer_files():
         return
     base = Path(directory)
     for f in sorted(base.rglob("*")):
-        if not f.is_file() or f.suffix not in (".cs", ".shader", ".json", ".png"):
+        if not f.is_file() or f.suffix not in (".cs", ".shader", ".json", ".png", ".wav"):
             continue
         rel = f.relative_to(base).as_posix()
         if f.name.endswith("Importer.cs") or f.name == "UT99VisualRepair.cs":

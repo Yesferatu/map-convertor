@@ -59,7 +59,7 @@ namespace Unreal2Unity
         static List<Site> Locate(Transform root)
         {
             var sites=new List<Site>();
-            foreach (Transform panel in root.Find("SurfaceEffects"))
+            if(root.Find("SurfaceEffects")) foreach (Transform panel in root.Find("SurfaceEffects"))
             {
                 var renderer=panel.GetComponent<MeshRenderer>();
                 var filter=panel.GetComponent<MeshFilter>();
@@ -68,7 +68,7 @@ namespace Unreal2Unity
                 if (!mat || !mat.HasProperty("_Flame") || mat.GetFloat("_Flame")<.5f) continue;
                 string name=panel.name.ToLowerInvariant();
                 bool violet=name.EndsWith("_ancpurp");
-                if (!violet && !name.EndsWith("_anctoast")) continue;
+                if (!violet && !name.EndsWith("_anctoast") && !name.Contains("torch") && !name.Contains("flame") && !name.Contains("fire")) continue;
                 if (panel.Find(Backup)) throw new InvalidOperationException("Restore original flames first.");
                 var bounds=filter.sharedMesh.bounds;
                 Vector3 center=root.InverseTransformPoint(panel.TransformPoint(bounds.center));
@@ -90,22 +90,27 @@ namespace Unreal2Unity
             if (effects)
             {
                 var definitions=ActorDefinitions(root);
-                var decorations=root.Find("Decorations");
+
                 foreach (Transform marker in effects)
                 {
-                    string n=marker.name;
-                    if (!n.StartsWith("TorchFlame",StringComparison.OrdinalIgnoreCase) ||
-                        !n.Substring(10).All(char.IsDigit) || marker.childCount!=0 || !marker.gameObject.activeSelf ||
-                        marker.GetComponent<Renderer>() || marker.GetComponent<ParticleSystem>()) continue;
-                    if (decorations && decorations.Find(n)) continue;
+                    string n=marker.name.Split(' ')[0];
                     var actor=definitions.FirstOrDefault(a=>a.name==n);
-                    if (actor!=null && (actor.@class!="TorchFlame" || !string.IsNullOrEmpty(actor.texture))) continue;
+                    if(!marker.gameObject.activeSelf || marker.GetComponent<ParticleSystem>()) continue;
+                    bool torch=n.StartsWith("TorchFlame",StringComparison.OrdinalIgnoreCase) && n.Substring(10).All(char.IsDigit);
+                    if(!torch && (actor==null || actor.@class!="Flame")) continue;
                     Vector3 center=root.InverseTransformPoint(marker.position);
                     if (sites.Any(a=>Vector3.Distance(a.bottom+Vector3.up*(a.height*.5f),center)<a.height*.52f)) continue;
                     // Markers have a draw scale, but no sprite dimensions. Keep the estimated size separate from panel bounds.
                     float scale=actor!=null && actor.draw_scale>0 ? actor.draw_scale : .7f;
                     sites.Add(new Site{bottom=center-Vector3.up*(.52f*scale),width=.8f*scale,height=1.48f*scale,name=n});
                 }
+            }
+            var decor=root.Find("Decorations");
+            if(decor) foreach(Transform item in decor) {
+                if(!item.name.StartsWith("TorchFlame",StringComparison.OrdinalIgnoreCase) || !item.gameObject.activeSelf) continue;
+                var pos=root.InverseTransformPoint(item.position);
+                if(sites.Any(a=>Vector3.Distance(a.bottom+Vector3.up*(a.height*.5f),pos)<.8f)) continue;
+                sites.Add(new Site {bottom=pos-Vector3.up*.35f,width=.62f,height=1.18f,name=item.name});
             }
             return sites;
         }
@@ -197,10 +202,15 @@ namespace Unreal2Unity
 
         internal static int Install(Transform root)
         {
-            if (!root || !root.Find("SurfaceEffects")) return 0;
-            if (root.Find(Group)) return root.Find(Group).childCount;
+            if (!root) return 0;
+            var existing=root.Find(Group);
             if (GraphicsSettings.currentRenderPipeline!=null) throw new InvalidOperationException("Use the Built-in Render Pipeline.");
             var sites=Locate(root);
+            if(existing) {
+                sites.RemoveAll(s=>existing.Cast<Transform>().Any(t=>t.name==s.name ||
+                    Vector3.Distance(t.localPosition,s.bottom)<Mathf.Max(.4f,s.height*.5f)));
+                if(sites.Count==0) return existing.childCount;
+            }
             if (sites.Count==0) { Debug.LogWarning(Prefix+"No supported flame panels or empty TorchFlame markers.",root); return 0; }
             var material=Shared();
             Undo.IncrementCurrentGroup();
@@ -208,7 +218,8 @@ namespace Unreal2Unity
             Undo.SetCurrentGroupName(Operation);
             try
             {
-                var fx=Child(root,Group);
+                var fx=existing ? existing : Child(root,Group);
+                int before=fx.GetComponentsInChildren<ParticleSystem>(true).Length;
                 foreach (var site in sites)
                 {
                     var lamp=Child(fx,site.name);
@@ -216,7 +227,7 @@ namespace Unreal2Unity
                     Emitter(lamp,site,material,false);
                     Emitter(lamp,site,material,true);
                 }
-                if(fx.GetComponentsInChildren<ParticleSystem>(true).Length!=sites.Count*2)
+                if(fx.GetComponentsInChildren<ParticleSystem>(true).Length!=before+sites.Count*2)
                     throw new InvalidDataException("Incomplete flame and spark pairs.");
                 foreach (var panel in sites.SelectMany(s=>s.panels))
                 {
@@ -227,7 +238,7 @@ namespace Unreal2Unity
                 EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
                 Undo.CollapseUndoOperations(group);
                 Debug.Log(Prefix+$"{sites.Count} emitters with sparks. Replaced {sites.Sum(s=>s.panels.Count)} panels. Test in Play mode.",fx);
-                return sites.Count;
+                return fx.childCount;
             }
             catch
             {

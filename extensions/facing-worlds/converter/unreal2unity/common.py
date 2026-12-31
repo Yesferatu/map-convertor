@@ -174,8 +174,8 @@ class SharedBatch:
             path='Assets/'+f.relative_to(self.root.parent).as_posix()
             f.with_name(f.name+'.meta').write_bytes(up._meta(up.guid_for(path),f.is_dir(),path))
         (self.run/'INSTALL.txt').write_text(
-            'Facing Worlds 5.8.1 uses this folder as an export cache. Keep its contents together.\n'
-            'Run Install Facing Worlds 5.8.1.cmd for installation or a release update.\n'
+            'Facing Worlds 5.9 uses this folder as an export cache. Keep its contents together.\n'
+            'Run Install Facing Worlds 5.9.cmd for installation or a release update.\n'
             'Use Tools > Facing Worlds > Refresh world for the installed scene.\n'
             'Review report.json for failed or incomplete files.\n'+
             ('Alternative: import Packages/Common.unitypackage once, then each desired map package from this same run.\n' if self.packages else ''),encoding='utf8')

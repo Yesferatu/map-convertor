@@ -62,7 +62,7 @@ def install(source, project, output, *, fill=False):
     target = project / 'Assets' / 'Unreal2Unity'
     if fill and (not target.is_dir() or target.resolve()!=target): raise ValueError('Missing or linked asset tree.')
     if not fill and (target.exists() or target.with_suffix('.meta').exists()):
-        raise FileExistsError('Existing Unreal2Unity installation found. Use the 5.8.1 launcher to refresh the existing world.')
+        raise FileExistsError('Existing Unreal2Unity installation found. Use the 5.9 launcher to refresh the existing world.')
     if project == output or project in output.parents:
         raise ValueError('Choose an export folder outside the Unity project.')
     paths = game.scan(source)

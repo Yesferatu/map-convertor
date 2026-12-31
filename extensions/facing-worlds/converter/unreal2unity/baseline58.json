@@ -1,0 +1,12 @@
+{
+  "Common/Runtime/UT99AutoPickup.cs": "f14eddc99b056425614e35ed74af2fbbda0a1f2a52d89ecd06c692a92e7bbf65",
+  "Common/Runtime/UT99Match.cs": "5ec33b7bf0d400ea93f19829ec29bc8499f371576e55d28c997059ff0328a585",
+  "Common/Runtime/UT99Pickup.cs": "42947926b35860b790ffbe0912afff11a1fdf19b70ae352435cac2ecd4051561",
+  "Common/Runtime/UT99Player.cs": "347db3764faf03040580993c9ccb6094f606d08aef6417f664a9194ef3eab063",
+  "UT99PortalEnergy.shader": "4cd11c08ddc6e410546f047403d4d7510eb1341357751ff0ff0debec90d71c88",
+  "Editor/Unreal2UnityFlameImporter.cs": "fc3e243ccaa297710316e3554b219ac97f2c6820005f8ccb27b88ca5dc5d0808",
+  "Editor/Unreal2UnityPickupImporter.cs": "7b5a26f613c33d3756340bb6044efbc53378796c0e2abbfb02b6ede200025d60",
+  "Unreal2UnityPortal.cs": "f38203c5eec1ee913ddde0afae93c24fb83bfae435e9461b8c9983a084c7e5b6",
+  "Editor/Unreal2UnityWorldInstallerImporter.cs": "bba4a49639c703821c73dbcd72ea3a3e3fa12755c45c3866567094528df8a203",
+  "Editor/Unreal2UnityHudImporter.cs": "490e72f6b341a0967f85a9f8cf3b3d91413368d68a8bd6264ede32294dbae999"
+}

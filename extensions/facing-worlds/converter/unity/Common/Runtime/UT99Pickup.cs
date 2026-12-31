@@ -40,7 +40,10 @@ public class UT99Pickup : UdonSharpBehaviour
     public Vector3 handOffset;
     public Vector3 handAngles;
     public void SetEquipped(bool value) {
-        if(!value) loaded=0;
+        loaded=0;
+        charging=false; wasAlt=false; wasPrimary=false; guided=false;
+        if(Utilities.IsValid(optic)) { optic.enabled=false; lens.SetActive(false); }
+        if(value) Animate(0,.32f);
         bool vr=Utilities.IsValid(vrGrip) && Utilities.IsValid(Networking.LocalPlayer) && Networking.LocalPlayer.IsUserInVR();
         if(Utilities.IsValid(weaponModel)) weaponModel.gameObject.SetActive(value && !vr);
         if(Utilities.IsValid(vrGrip)) { vrGrip.gameObject.SetActive(value && vr); muzzle.localPosition=vr?vrMuzzle:desktopMuzzle; }
@@ -75,7 +78,7 @@ public class UT99Pickup : UdonSharpBehaviour
         if(!launcher || !Utilities.IsValid(Networking.LocalPlayer)) return;
         if(loaded==0) {
             if(Time.time<nextTest || (!primary && !alternate)) return;
-            if(inventory.ammo.rounds[slot]<=0) { inventory.Notify("Empty"); nextTest=Time.time+.35f; return; }
+            if(inventory.ammo.rounds[slot]<=0) { inventory.Cue(12); inventory.Notify("Empty"); nextTest=Time.time+.35f; return; }
             secondary=!primary;
             tight=false;
             loadAt=Time.time;
@@ -84,7 +87,7 @@ public class UT99Pickup : UdonSharpBehaviour
         bool heldButton=secondary?alternate:primary;
         int available=inventory.ammo.rounds[slot];
         if(heldButton && Time.time>=loadAt && loaded<6 && loaded<available) {
-            loaded++;
+            loaded++; Animate(3,.36f); inventory.Cue(24);
             loadAt=Time.time+.48f;
             if(loaded>1) inventory.Notify((secondary?"Grenades  ":"Rockets  ")+loaded);
         }
@@ -117,8 +120,8 @@ public class UT99Pickup : UdonSharpBehaviour
         }
         nextTest=Time.time+fireInterval;
         if(launched==0) { inventory.Notify("Launcher busy"); return; }
-        var audio=secondary?alternateAudio:primaryAudio;
-        if(Utilities.IsValid(audio)) audio.Play();
+        Sound(secondary);
+        Animate(1,.46f);
         muzzleVisual.SetActive(true);
         flashUntil=Time.time+.06f;
     }
@@ -156,6 +159,7 @@ public class UT99Pickup : UdonSharpBehaviour
                 bursts[i].SetActive(true);
                 bursts[i].transform.localScale=Vector3.one*.24f;
                 burstEnds[i]=Time.time+.30f;
+                explosivePower=shotDamage; blastRadius=4.5f;
                 Blast(end-dir*.06f);
             } else {
                 velocities[i]=velocity;
@@ -164,14 +168,17 @@ public class UT99Pickup : UdonSharpBehaviour
             }
         }
     }
+    private int explosivePower;
+    private float blastRadius;
     private int BlastDamage(Vector3 start,Vector3 center)
     {
         float distance=Vector3.Distance(start,center);
-        if(distance>4.5f || Physics.Raycast(start,(center-start).normalized,distance,1,QueryTriggerInteraction.Ignore)) return 0;
-        return Mathf.RoundToInt(shotDamage*inventory.powers.DamageFactor()*Mathf.Clamp01((4.5f-distance)/3.9f));
+        if(distance>blastRadius || Physics.Raycast(start,(center-start).normalized,distance,1,QueryTriggerInteraction.Ignore)) return 0;
+        return Mathf.RoundToInt(explosivePower*inventory.powers.DamageFactor()*Mathf.Clamp01((blastRadius-distance)/(blastRadius*.87f)));
     }
     private void Blast(Vector3 point)
     {
+        inventory.Cue(14);
         var bot=inventory.testBot;
         if(Utilities.IsValid(bot) && bot.Alive() && (!Utilities.IsValid(inventory.match) || inventory.match.Team(Networking.LocalPlayer.playerId)==0)) {
             int damage=BlastDamage(point,bot.aim.position);
@@ -207,13 +214,72 @@ public class UT99Pickup : UdonSharpBehaviour
     public float altSpeed;
     public int altDamage;
     public GameObject altVisual;
-    private GameObject inFlight;
-    private float flightSpeed;
-    private int flightDamage;
-    private bool flying;
+    public Material[] motionSkins;
+    public int[] clipStarts, clipLengths;
+    public int restFrame;
+    public Camera optic;
+    public GameObject lens;
+    public GameObject[] volley;
+    private int clipIndex;
+    private float clipTime, clipDuration, recoilAt=-1f;
+    private bool animating, charging, wasAlt, wasPrimary, guided, explosive;
+    private float chargeAt, lineUntil, nextImpact;
+    private int chargeUnits, flightDamage;
     private bool beacon;
-    private Vector3 shotPosition, shotDirection;
-    private float remainingDistance, lineUntil;
+    private Vector3 shotPosition;
+    private int[] power=new int[12];
+    private int[] rebounds=new int[12];
+    private Vector3[] positions=new Vector3[12];
+    private bool[] altShot=new bool[12];
+    private bool[] shell=new bool[12];
+    private int activeShots;
+    private void Animate(int index,float durationSeconds)
+    {
+        clipIndex=index;
+        clipTime=Time.time;
+        clipDuration=Mathf.Max(.04f,durationSeconds);
+        animating=true;
+        if(index==1 || index==2) recoilAt=Time.time;
+    }
+    private void SampleMotion()
+    {
+        if(!animating || motionSkins==null || clipStarts==null || clipStarts.Length<4) return;
+        float t=Mathf.Clamp01((Time.time-clipTime)/clipDuration);
+        float frame=clipStarts[clipIndex]+t*(clipLengths[clipIndex]-1);
+        if(t>=1 && !(charging && clipIndex==3)) { animating=false; frame=restFrame; }
+        for(int i=0;i<motionSkins.Length;i++) if(Utilities.IsValid(motionSkins[i])) motionSkins[i].SetFloat("_Cursor",frame);
+    }
+    private void Sound(bool alternate)
+    {
+        var source=alternate?alternateAudio:primaryAudio;
+        if(!Utilities.IsValid(source) || !Utilities.IsValid(source.clip)) source=primaryAudio;
+        if(Utilities.IsValid(source) && Utilities.IsValid(source.clip)) source.PlayOneShot(source.clip,.71f);
+        else inventory.Cue(weaponGroup==2 ? 19 : weaponGroup==7 ? 20 : weaponGroup==6 ? 25 : (weaponGroup==9 || weaponGroup==11) ? 22 : 21);
+    }
+    private void Start()
+    {
+        if(!localStarter) return;
+        if(Utilities.IsValid(impactVisual)) impactVisual.transform.SetParent(null,true);
+        if(Utilities.IsValid(altVisual)) altVisual.transform.SetParent(null,true);
+        if(launcher) for(int i=0;i<rockets.Length;i++) {
+            rockets[i].transform.SetParent(null,true);
+            grenades[i].transform.SetParent(null,true);
+            bursts[i].transform.SetParent(null,true);
+        }
+    }
+    public void ResetShots()
+    {
+        beacon=false; guided=false; activeShots=0; nextTest=0; recoilAt=-1;
+        for(int i=0;i<12;i++) {
+            airborne[i]=false;
+            if(launcher) {
+                rockets[i].SetActive(false); grenades[i].SetActive(false);
+                bursts[i].SetActive(false); burstEnds[i]=0;
+            } else if(volley!=null && i<volley.Length) volley[i].SetActive(false);
+        }
+        if(Utilities.IsValid(altVisual)) altVisual.SetActive(false);
+        if(Utilities.IsValid(shotLine)) shotLine.enabled=false;
+    }
     private VRCPlayerApi[] targets=new VRCPlayerApi[100];
     public override void PostLateUpdate()
     {
@@ -222,7 +288,21 @@ public class UT99Pickup : UdonSharpBehaviour
             var p=Networking.LocalPlayer;
             bool vr=p.IsUserInVR();
             var pose=p.GetTrackingData(vr ? VRCPlayerApi.TrackingDataType.RightHand : VRCPlayerApi.TrackingDataType.Head);
-            transform.SetPositionAndRotation(pose.position+pose.rotation*(vr?vrOffset:desktopOffset),pose.rotation*Quaternion.Euler(vr?vrAngles:desktopAngles));
+            float kick=Mathf.Clamp01(1f-(Time.time-recoilAt)/.16f);
+            Vector3 offset=vr?vrOffset:desktopOffset;
+            Vector3 angles=vr?vrAngles:desktopAngles;
+            if(!vr) {
+                SampleMotion();
+                float pace=Mathf.Clamp01(p.GetVelocity().magnitude*.24f);
+                offset+=new Vector3(Mathf.Sin(Time.time*9f)*.006f,Mathf.Sin(Time.time*18f)*.004f,0)*pace;
+                if(Utilities.IsValid(optic) && optic.enabled) {
+                    optic.transform.SetPositionAndRotation(pose.position,pose.rotation);
+                    lens.transform.SetPositionAndRotation(pose.position+pose.rotation*Vector3.forward*.42f,pose.rotation);
+                }
+            }
+            offset.z-=kick*kick*(vr ? .008f : .018f);
+            angles.x-=kick*(vr ? 1f : 2.2f);
+            transform.SetPositionAndRotation(pose.position+pose.rotation*offset,pose.rotation*Quaternion.Euler(angles));
 
         }
     }
@@ -237,18 +317,8 @@ public class UT99Pickup : UdonSharpBehaviour
         if (Utilities.IsValid(muzzleVisual) && Time.time>flashUntil) muzzleVisual.SetActive(false);
         if (!launcher && Utilities.IsValid(impactVisual) && Time.time>impactUntil) impactVisual.SetActive(false);
         if(launcher) AdvanceLauncher();
-        if (flying && (localStarter || Networking.IsOwner(gameObject)))
-        {
-            float step=Mathf.Min(remainingDistance,flightSpeed*Time.deltaTime);
-            Vector3 end=shotPosition+shotDirection*step;
-            if (Trace(shotPosition,shotDirection,step,out end)) { flying=false; beacon=itemName=="Translocator"; }
-            remainingDistance-=step;
-            if (remainingDistance<=0) { flying=false; beacon=itemName=="Translocator"; }
-            shotPosition=end;
-            if(Utilities.IsValid(inFlight)) { inFlight.transform.position=end; inFlight.SetActive(flying || beacon); }
-            if(!flying && !beacon) Impact(end);
-        }
-        if (Utilities.IsValid(shotLine) && Time.time>lineUntil && !flying) shotLine.enabled=false;
+        if(activeShots>0 && (localStarter || Networking.IsOwner(gameObject))) AdvanceShots();
+        if(Utilities.IsValid(shotLine) && Time.time>lineUntil) shotLine.enabled=false;
     }
     private void Impact(Vector3 point) { if(Utilities.IsValid(impactVisual)) { impactVisual.transform.position=point; impactVisual.SetActive(true); impactUntil=Time.time+.18f; } }
     private void DrawShot(Vector3 start,Vector3 end)
@@ -282,54 +352,228 @@ public class UT99Pickup : UdonSharpBehaviour
             {
                 end=start+direction*along;
                 traceWall=false;
-                if(!launcher) bot.Hit(flightDamage*inventory.powers.DamageFactor());
+                if(!launcher && !explosive) bot.Hit(flightDamage*inventory.powers.DamageFactor());
                 return true;
             }
         }
         end=start+direction*closest;
-        if (!launcher && victim>=0 && itemName!="Translocator") inventory.SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.All,nameof(UT99Player.ReceiveHit),victim,flightDamage*inventory.powers.DamageFactor());
+        if (!launcher && !explosive && victim>=0 && itemName!="Translocator") inventory.SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.All,nameof(UT99Player.ReceiveHit),victim,flightDamage*inventory.powers.DamageFactor());
         return wall || victim>=0;
+    }
+    public void WeaponInput(bool primary,bool alternate)
+    {
+        bool newAlt=alternate && !wasAlt;
+        bool newPrimary=primary && !wasPrimary;
+        wasAlt=alternate; wasPrimary=primary;
+        if(weaponGroup==10) {
+            bool zoom=alternate && !Networking.LocalPlayer.IsUserInVR();
+            if(Utilities.IsValid(optic) && optic.enabled!=zoom) { optic.enabled=zoom; lens.SetActive(zoom); }
+            if(primary) Fire(false);
+            return;
+        }
+        if(weaponGroup==11 && guided && activeShots>0) {
+            if(newPrimary || newAlt) {
+                for(int i=0;i<12;i++) if(airborne[i]) { Explode(i,positions[i]); break; }
+            }
+            return;
+        }
+        if(weaponGroup==3 || weaponGroup==1) {
+            bool hold=weaponGroup==3?alternate:primary;
+            if(charging) {
+                if(hold) return;
+                charging=false;
+                chargeUnits=Mathf.Clamp(1+(int)((Time.time-chargeAt)/.34f),1,8);
+                Fire(weaponGroup==3);
+                chargeUnits=0;
+                return;
+            }
+            if(hold && Time.time>=nextTest) {
+                if(weaponGroup==3 && inventory.ammo.rounds[slot]<1) { Empty(); return; }
+                charging=true;
+                chargeAt=Time.time;
+                Animate(3,weaponGroup==3 ? 2.38f : 1.1f);
+                inventory.Cue(23);
+                return;
+            }
+            if(hold) return;
+        }
+        if(weaponGroup==0) {
+            if(newAlt) Fire(true);
+            else if(newPrimary) Fire(false);
+            return;
+        }
+        if(alternate) Fire(true); else if(primary) Fire(false);
+    }
+    private void Empty()
+    {
+        inventory.Cue(12);
+        inventory.Notify("Empty");
+        nextTest=Time.time+.35f;
+    }
+    private void RemoveFlight(int i)
+    {
+        if(!airborne[i]) return;
+        airborne[i]=false;
+        activeShots--;
+        volley[i].SetActive(false);
+        if(weaponGroup==8 && altShot[i] && Utilities.IsValid(altVisual)) altVisual.SetActive(false);
+        if(weaponGroup==11) guided=false;
+    }
+    private void Explode(int i,Vector3 point)
+    {
+        RemoveFlight(i);
+        explosivePower=power[i];
+        blastRadius=weaponGroup==11 ? 12f : weaponGroup==4 ? 4.5f : weaponGroup==8 ? 3.1f : weaponGroup==3 ? 2.8f : 2.35f;
+        Blast(point);
+        Impact(point);
+        if(Utilities.IsValid(impactVisual)) impactVisual.transform.localScale=Vector3.one*Mathf.Min(blastRadius*.43f,3f);
+    }
+    private void AdvanceShots()
+    {
+        float dt=Time.deltaTime;
+        for(int i=0;i<12;i++) {
+            if(!airborne[i]) continue;
+            Vector3 v=velocities[i];
+            if(weaponGroup==0 || weaponGroup==3 || (weaponGroup==8 && altShot[i])) v.y-=dt*10f;
+            if(weaponGroup==11 && guided && Utilities.IsValid(Networking.LocalPlayer)) {
+                var p=Networking.LocalPlayer;
+                var pose=p.GetTrackingData(p.IsUserInVR()?VRCPlayerApi.TrackingDataType.RightHand:VRCPlayerApi.TrackingDataType.Head);
+                v=Vector3.RotateTowards(v,pose.rotation*Vector3.forward*v.magnitude,dt*2.9f,0);
+            }
+            flightDamage=power[i]; explosive=shell[i];
+            var dir=v.normalized;
+            Vector3 end;
+            bool hit=Trace(positions[i],dir,v.magnitude*dt,out end);
+            explosive=false;
+            bool expired=Time.time>=expires[i];
+            if(hit && !expired && traceWall && rebounds[i]>0) {
+                rebounds[i]--;
+                v=Vector3.Reflect(v,traceNormal)*.86f;
+                end+=traceNormal*.025f;
+                hit=false;
+            }
+            velocities[i]=v;
+            positions[i]=end;
+            var visual=weaponGroup==8 && altShot[i] && Utilities.IsValid(altVisual) ? altVisual : volley[i];
+            visual.transform.SetPositionAndRotation(end,Quaternion.LookRotation(v));
+            if(!hit && !expired) continue;
+            if(weaponGroup==0) {
+                shotPosition=end-dir*.065f;
+                beacon=true; airborne[i]=false; activeShots--;
+                visual.transform.position=shotPosition;
+            } else if(shell[i]) Explode(i,end-dir*.075f);
+            else {
+                RemoveFlight(i);
+                if(hit) {
+                    Impact(end);
+                    if(Time.time>nextImpact) { nextImpact=Time.time+.12f; inventory.Cue(15); }
+                }
+            }
+        }
+    }
+    private bool Combo(Vector3 start,Vector3 direction)
+    {
+        int best=-1;
+        float nearest=shotRange;
+        for(int i=0;i<12;i++) {
+            if(!airborne[i]) continue;
+            float t=Vector3.Dot(positions[i]-start,direction);
+            if(t<=0 || t>=nearest || Vector3.Distance(start+direction*t,positions[i])>.42f) continue;
+            if(Physics.Raycast(start,direction,t,1,QueryTriggerInteraction.Ignore)) continue;
+            best=i; nearest=t;
+        }
+        if(best<0) return false;
+        DrawShot(muzzle.position,positions[best]);
+        power[best]=165;
+        Explode(best,positions[best]);
+        return true;
     }
     public void Fire(bool alternate)
     {
         var p=Networking.LocalPlayer;
-        if (!Utilities.IsValid(p) || Time.time<nextTest || flying) return;
+        if(!Utilities.IsValid(p)) return;
         if(launcher) { LauncherInput(!alternate,alternate); LauncherInput(false,false); return; }
-        if (itemName=="Translocator" && alternate)
-        {
-            if (!beacon) return;
-            RaycastHit floor;
-            if (Physics.Raycast(shotPosition+Vector3.up*.5f,Vector3.down,out floor,2f,1,QueryTriggerInteraction.Ignore)) p.TeleportTo(floor.point+Vector3.up*.08f,p.GetRotation());
-            beacon=false; if(Utilities.IsValid(projectileVisual)) projectileVisual.SetActive(false); nextTest=Time.time+fireInterval; return;
-        }
-        if (kind=="weapon" && !inventory.ammo.SpendRound(slot)) { inventory.Notify("Empty"); return; }
-        nextTest=Time.time+fireInterval;
-        var audio=alternate?alternateAudio:primaryAudio;
-        if(Utilities.IsValid(audio)) audio.Play();
-        var pose=p.GetTrackingData(p.IsUserInVR()?VRCPlayerApi.TrackingDataType.RightHand:VRCPlayerApi.TrackingDataType.Head);
-        bool useAlt=alternate && altSpeed>0;
-        flightSpeed=useAlt?altSpeed:projectileSpeed;
-        flightDamage=useAlt?altDamage:shotDamage;
-        inFlight=useAlt && Utilities.IsValid(altVisual)?altVisual:projectileVisual;
-        shotDirection=pose.rotation*Vector3.forward;
-        shotPosition=pose.position+shotDirection*.25f;
-        if(Utilities.IsValid(muzzleVisual)) { muzzleVisual.SetActive(true); flashUntil=Time.time+.06f; }
-
-        if (flightSpeed>0) {
-            flying=true; beacon=false; remainingDistance=shotRange;
-            var target=AimPoint(pose.position,shotDirection);
-            shotPosition=ShotOrigin(pose.position,pose.rotation,p.IsUserInVR());
-            shotDirection=(target-shotPosition).normalized;
-            if(Utilities.IsValid(inFlight)) {
-                inFlight.transform.SetPositionAndRotation(shotPosition,Quaternion.LookRotation(shotDirection));
-                inFlight.SetActive(true);
+        if(weaponGroup==0 && (alternate || beacon || activeShots>0)) {
+            if(!beacon && activeShots==0) return;
+            if(alternate) {
+                var point=beacon ? shotPosition : positions[0];
+                RaycastHit floor;
+                if(!Physics.Raycast(point+Vector3.up*.45f,Vector3.down,out floor,2.5f,1,QueryTriggerInteraction.Ignore) ||
+                    floor.normal.y<.6f || Physics.CheckCapsule(floor.point+Vector3.up*.31f,floor.point+Vector3.up*1.46f,.26f,1,QueryTriggerInteraction.Ignore)) {
+                    inventory.Notify("No clear landing"); return;
+                }
+                p.TeleportTo(floor.point+Vector3.up*.08f,p.GetRotation());
+                inventory.Cue(13);
             }
+            beacon=false; RemoveFlight(0); volley[0].SetActive(false); Animate(2,.18f);
+            nextTest=Time.time+.25f; return;
         }
-        else {
+        if(Time.time<nextTest) return;
+        float interval=fireInterval, speed=projectileSpeed, spread=0;
+        int damage=shotDamage, rounds=1, count=1;
+        float distance=shotRange;
+        bool area=false;
+        if(weaponGroup==1) { damage=alternate ? 40 : 35+Mathf.Min(4,chargeUnits)*17; interval=alternate ? .36f : .54f; }
+        if(weaponGroup==2 && alternate) { interval=.17f; spread=.062f; }
+        if(weaponGroup==3) {
+            if(alternate) rounds=Mathf.Max(1,Mathf.Min(chargeUnits,inventory.ammo.rounds[slot]));
+            damage=alternate ? 35+rounds*18 : Mathf.Max(25,shotDamage);
+            speed=alternate ? 13f : 17f; area=true;
+        }
+        if(weaponGroup==4 && alternate) { speed=altSpeed; damage=altDamage; area=true; interval=.42f; }
+        if(weaponGroup==5) {
+            interval=alternate ? .115f : .15f;
+            if(alternate) { speed=0; damage=11; distance=21f; }
+        }
+        if(weaponGroup==6) { area=alternate; damage=alternate ? 45 : 30; interval=alternate ? .52f : .34f; }
+        if(weaponGroup==7) { interval=alternate ? .078f : .12f; spread=alternate ? .083f : .018f; }
+        if(weaponGroup==8) {
+            area=alternate; count=alternate ? 1 : 7; spread=alternate ? 0 : .128f;
+            speed=alternate ? 18f : 32f; damage=alternate ? 85 : 14; interval=.78f;
+            if(alternate && Utilities.IsValid(altVisual) && altVisual.activeSelf) return;
+        }
+        if(weaponGroup==11) { area=true; if(activeShots>0) return; }
+        if(speed>0 && (volley==null || volley.Length<12 || activeShots+count>12)) return;
+        if(kind=="weapon") {
+            if(inventory.ammo.rounds[slot]<rounds) { Empty(); return; }
+            for(int n=0;n<rounds;n++) inventory.ammo.SpendRound(slot);
+        }
+        nextTest=Time.time+interval;
+        Sound(alternate);
+        Animate(alternate?2:1,Mathf.Min(interval,.46f));
+        var pose=p.GetTrackingData(p.IsUserInVR()?VRCPlayerApi.TrackingDataType.RightHand:VRCPlayerApi.TrackingDataType.Head);
+        var forward=pose.rotation*Vector3.forward;
+        var origin=ShotOrigin(pose.position,pose.rotation,p.IsUserInVR());
+        if(Utilities.IsValid(muzzleVisual)) { muzzleVisual.SetActive(true); flashUntil=Time.time+.055f; }
+        if(speed<=0) {
+            if(weaponGroup==4 && Combo(pose.position,forward)) return;
+            flightDamage=damage; explosive=false;
             Vector3 end;
-            bool struck=Trace(shotPosition,shotDirection,shotRange,out end);
-            if(weaponGroup!=1) DrawShot(Utilities.IsValid(muzzle)?muzzle.position:shotPosition,end);
-            if(struck) Impact(end);
+            var dir=(forward+Random.insideUnitSphere*spread).normalized;
+            bool hit=Trace(pose.position,dir,distance,out end);
+            if(weaponGroup!=1) DrawShot(origin,end);
+            if(hit) {
+                if(weaponGroup==4 && Utilities.IsValid(impactVisual)) impactVisual.transform.localScale=Vector3.one*.12f;
+                Impact(end);
+                if(Time.time>nextImpact) { nextImpact=Time.time+.13f; inventory.Cue(15); }
+            }
+            return;
+        }
+        var aim=(AimPoint(pose.position,forward)-origin).normalized;
+        if(weaponGroup==11) guided=alternate;
+        for(int i=0;i<12 && count>0;i++) {
+            if(airborne[i]) continue;
+            var v=(aim+(count>1 ? Random.insideUnitSphere*spread : Vector3.zero)).normalized*speed;
+            if(weaponGroup==0 || weaponGroup==3 || (weaponGroup==8 && alternate)) v.y+=2.85f;
+            velocities[i]=v; positions[i]=origin;
+            altShot[i]=alternate; power[i]=damage; shell[i]=area;
+            rebounds[i]=alternate ? 0 : weaponGroup==6 ? 4 : weaponGroup==8 ? 1 : 0;
+            expires[i]=Time.time+Mathf.Min(distance/speed,weaponGroup==8 && !alternate ? .72f : 9f);
+            airborne[i]=true; activeShots++; count--;
+            var obj=weaponGroup==8 && alternate && Utilities.IsValid(altVisual) ? altVisual : volley[i];
+            if(weaponGroup==3) obj.transform.localScale=projectileVisual.transform.localScale*(1f+.19f*(rounds-1));
+            obj.transform.SetPositionAndRotation(origin,Quaternion.LookRotation(v));
+            obj.SetActive(true);
         }
     }
 

@@ -16,9 +16,9 @@ namespace Unreal2Unity
         public static void PrepareBatch()
         {
 #if UDON
-            Debug.Log("[Face5.8] Checking TMP settings and HUD font");
+            Debug.Log("[Face5.9] Checking TMP settings and HUD font");
             Unreal2UnityHudImporter.Validate();
-            Debug.Log("[Face5.8] Preparing Udon programs");
+            Debug.Log("[Face5.9] Preparing Udon programs");
             Unreal2UnityInteractionImporter.EnsurePrograms(true,true,true);
             AssetDatabase.SaveAssets();
             Unreal2UnityInteractionImporter.VerifyInstalledPrograms();
@@ -38,7 +38,7 @@ namespace Unreal2Unity
         {
             var line=step+" | "+detail.Replace('\r',' ').Replace('\n',' ');
             File.AppendAllText(path,line+Environment.NewLine);
-            Debug.Log("[Face5.8] "+line);
+            Debug.Log("[Face5.9] "+line);
         }
 
         static int RequiredRoutes(Scene map)
@@ -80,8 +80,9 @@ namespace Unreal2Unity
             if(!options.flameParticles && root.transform.Find("UT99 Flame FX"))
                 Unreal2UnityFlameImporter.Restore(root.transform,false);
             int flames=options.flameParticles ? Unreal2UnityFlameImporter.Install(root.transform) : 0;
-            Note(report,"Flames",!options.flameParticles ? "Original panels retained." :
-                flames>0 ? flames+" fire and spark pairs." : "REVIEW  No supported flame sites found. Original panels retained.");
+            string details=FacingMotionImporter.Install(root.transform,player);
+            Note(report,"Flames",(!options.flameParticles ? "Original panels retained." :
+                flames>0 ? flames+" fire and spark pairs." : "REVIEW  No supported flame sites found. Original panels retained.")+" "+details);
             var previousStation=root.transform.Find("Local Inventory/Pickup test station");
             if(previousStation && previousStation.GetComponent<UT99TestStation>() && previousStation.gameObject.activeSelf!=options.pickupTestStation) {
                 Undo.RecordObject(previousStation.gameObject,"Toggle test station");
@@ -142,7 +143,7 @@ namespace Unreal2Unity
             if (candidates.Length != 1) throw new InvalidDataException("Expected one exported map named "+name+", found "+candidates.Length);
             if (Unreal2UnityInteractionImporter.EnsurePrograms(true,true)) Unreal2UnityInteractionImporter.EnsurePrograms(true,true,true);
             Unreal2UnityInteractionImporter.VerifyInstalledPrograms();
-            Debug.Log("[Face5.8] Building "+candidates[0]);
+            Debug.Log("[Face5.9] Building "+candidates[0]);
             Unreal2UnityHudImporter.Validate();
             var options=JsonUtility.FromJson<Options>(File.ReadAllText(config));
             if(options==null || options.playerStart==null) throw new InvalidDataException("Invalid setup options");

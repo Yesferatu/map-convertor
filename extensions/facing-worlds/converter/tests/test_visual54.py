@@ -64,7 +64,8 @@ def layout(tmp_path):
 def test_all_poses_and_flag(tmp_path):
     source,tree,directory=layout(tmp_path)
     data=visuals.prepare(source,tree)
-    assert len(data)==13
+    assert len(data)==26
+    assert sum(key.name.startswith("FW59_") for key in data)==13
     originals={p:p.read_bytes() for p in directory.glob('*.obj')}
     visuals.install_additions(tmp_path,data)
     visuals.install_additions(tmp_path,data)

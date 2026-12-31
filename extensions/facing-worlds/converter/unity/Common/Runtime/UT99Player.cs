@@ -7,6 +7,37 @@ using TMPro;
 [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
 public class UT99Player : UdonSharpBehaviour
 {
+    public AudioSource eventSource;
+    public AudioClip[] cues;
+    private float nextStep, lastHurt;
+    private bool groundKnown, wasGrounded;
+    private float lowestSpeed;
+    public void Cue(int id)
+    {
+        if(!Playing() || !Utilities.IsValid(eventSource) || cues==null || id<0 || id>=cues.Length || !Utilities.IsValid(cues[id])) return;
+        if(id==3) { if(Time.time<lastHurt) return; lastHurt=Time.time+.19f; }
+        float volume=id==0 ? .24f : (id==15 ? .23f : .62f);
+        eventSource.PlayOneShot(cues[id],volume);
+    }
+    private void MovementAudio(VRCPlayerApi p)
+    {
+        bool grounded=p.IsPlayerGrounded();
+        var v=p.GetVelocity();
+        if(groundKnown && grounded!=wasGrounded) {
+            if(grounded && lowestSpeed< -2.6f) Cue(2);
+            if(!grounded && v.y>1.1f) Cue(1);
+            nextStep=Time.time+.22f;
+        }
+        groundKnown=true;
+        wasGrounded=grounded;
+        lowestSpeed=grounded ? 0f : Mathf.Min(lowestSpeed,v.y);
+        v.y=0;
+        float speed=v.magnitude;
+        if(grounded && speed>.8f && Time.time>=nextStep) {
+            Cue(0);
+            nextStep=Time.time+Mathf.Clamp(1.55f/speed,.25f,.55f);
+        }
+    }
     public UT99Vitals vitals;
     public bool useLobby;
     [System.NonSerialized] public bool entered;
@@ -49,8 +80,9 @@ public class UT99Player : UdonSharpBehaviour
     private void ResetInventory()
     {
         if (!initialized) return;
+        groundKnown=false; Cue(5);
         vitals.ResetVitals(); ammo.ClearRounds(); powers.ResetPowers();
-        for(int i=0;i<owned.Length;i++) { owned[i]=i<3; inventoryWeapons[i].SetEquipped(false); }
+        for(int i=0;i<owned.Length;i++) { owned[i]=i<3; inventoryWeapons[i].ResetShots(); inventoryWeapons[i].SetEquipped(false); }
         ammo.AddRounds(inventoryWeapons[0].slot,30); primaryHeld=false; alternateHeld=false; SelectStarter(0);
     }
     public bool CanCollectWeapon(int index,int slot)
@@ -65,6 +97,7 @@ public class UT99Player : UdonSharpBehaviour
     {
         if (!initialized || index<0 || index>=owned.Length || !owned[index]) return;
         for(int i=0;i<owned.Length;i++) inventoryWeapons[i].SetEquipped(i==index);
+        if(index!=selected) Cue(11);
         selected=index; equipped=inventoryWeapons[index]; lastAmmo=equipped.slot;
     }
     public void _TestArsenal()
@@ -85,6 +118,7 @@ public class UT99Player : UdonSharpBehaviour
     private void Update()
     {
         if (!initialized || !Playing() || !Utilities.IsValid(Networking.LocalPlayer)) return;
+        MovementAudio(Networking.LocalPlayer);
         if (!Networking.LocalPlayer.IsUserInVR())
         {
             if(Input.GetKeyDown(KeyCode.Alpha1)) SelectGroup(1);
@@ -104,7 +138,7 @@ public class UT99Player : UdonSharpBehaviour
         }
         if(Utilities.IsValid(equipped)) {
             if(equipped.launcher) equipped.LauncherInput(primaryHeld,alternateHeld);
-            else if(alternateHeld) equipped.Fire(true); else if(primaryHeld) equipped.Fire(false); }
+            else equipped.WeaponInput(primaryHeld,alternateHeld); }
     }
     public override void InputUse(bool value,VRC.Udon.Common.UdonInputEventArgs args)
     {
@@ -128,6 +162,7 @@ public class UT99Player : UdonSharpBehaviour
         if (!Utilities.IsValid(local) || local.playerId!=target || damage<=0 || damage>1000) return;
         if (!Playing() || vitals.health<=0) return;
         vitals.Damage(damage);
+        Cue(vitals.health<=0 ? 4 : 3);
         if (vitals.health<=0) {
             testDeaths++;
             if(Utilities.IsValid(match)) match.LocalDeath(attacker);
