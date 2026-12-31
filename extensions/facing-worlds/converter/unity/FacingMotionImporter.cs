@@ -17,8 +17,15 @@ namespace Unreal2Unity
         const string Op="Refresh Facing Worlds effects";
         static Shader Require(string name)
         {
-            var shader=Shader.Find("Unreal2Unity/"+name);
-            if(!shader || ShaderUtil.ShaderHasError(shader)) throw new InvalidDataException("Check shader "+name);
+            string path="Assets/Unreal2Unity/"+(name=="Scope" ? "UT99Scope.shader" : "UT99Motion.shader");
+            var shader=AssetDatabase.LoadAssetAtPath<Shader>(path);
+            if(!shader) throw new InvalidDataException("Shader missing or not imported at "+path);
+            if(ShaderUtil.ShaderHasError(shader)) {
+                var messages=ShaderUtil.GetShaderMessages(shader);
+                var details=string.Join(" | ",messages.Select(m=>"line "+m.line+" "+m.message));
+                throw new InvalidDataException("Shader compilation failed at "+path+" "+details);
+            }
+            if(shader.name!="Unreal2Unity/"+name) throw new InvalidDataException("Unexpected shader at "+path+" ("+shader.name+")");
             return shader;
         }
         static GameObject Child(Transform parent,string name)
@@ -123,10 +130,9 @@ namespace Unreal2Unity
                 });
             }
         }
-        static int Animate(Transform model,string key,UT99Pickup gun,int team)
+        static int Animate(Transform model,string key,UT99Pickup gun,int team,Shader shader)
         {
             var frames=new Frames(gun?gun.itemName:"Flag");
-            var shader=Require("Frame Motion");
             var map=frames.Texture(gun?key:"Flag");
             if(map.width!=frames.width || map.height!=frames.height) throw new InvalidDataException(key+" motion cache size mismatch");
             var materials=new List<Material>();
@@ -169,7 +175,7 @@ namespace Unreal2Unity
             }
             return frames.height;
         }
-        static void Scope(UT99Pickup gun)
+        static void Scope(UT99Pickup gun,Shader scopeShader)
         {
             var rt=Asset("Scope.renderTexture",()=>new RenderTexture(640,640,16));
             var camera=Part<Camera>(Child(gun.transform,"Optic camera"));
@@ -187,7 +193,8 @@ namespace Unreal2Unity
                 mesh.triangles=new[]{0,1,2,0,2,3}; mesh.RecalculateBounds(); return mesh;
             });
             Part<MeshFilter>(lens).sharedMesh=quad;
-            var mat=Asset("Scope.mat",()=>new Material(Require("Scope")));
+            var mat=Asset("Scope.mat",()=>new Material(scopeShader));
+            mat.shader=scopeShader;
             mat.mainTexture=rt;
             Part<MeshRenderer>(lens).sharedMaterial=mat;
             lens.transform.localScale=Vector3.one*.38f;
@@ -267,15 +274,17 @@ namespace Unreal2Unity
         }
         internal static string Install(Transform root,UT99Player player)
         {
+            var scopeShader=Require("Scope");
+            var motionShader=Require("Frame Motion");
             if(!AssetDatabase.IsValidFolder(Folder.TrimEnd('/'))) AssetDatabase.CreateFolder(Common.TrimEnd('/'),"Facing59");
             Undo.RecordObject(player,Op);
             int originals=Audio(player);
             int count=0;
-            for(int team=0;team<2;team++) count+=Animate(player.match.flags[team].Find("Team flag"),"Flag"+team,null,team);
+            for(int team=0;team<2;team++) count+=Animate(player.match.flags[team].Find("Team flag"),"Flag"+team,null,team,motionShader);
             foreach(var gun in player.inventoryWeapons) {
                 Undo.RecordObject(gun,Op);
-                count+=Animate(gun.weaponModel,gun.itemName,gun,0);
-                if(gun.weaponGroup==10) Scope(gun);
+                count+=Animate(gun.weaponModel,gun.itemName,gun,0,motionShader);
+                if(gun.weaponGroup==10) Scope(gun,scopeShader);
                 var pool=Child(Child(root,"Facing 59 projectiles").transform,gun.itemName).transform;
                 if(!gun.launcher && (gun.projectileSpeed>0 || gun.weaponGroup==4)) {
                     gun.volley=new GameObject[12];

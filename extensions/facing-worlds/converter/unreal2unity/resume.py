@@ -7,7 +7,8 @@ import tempfile
 from . import game, weapons, unitypackage
 from .progress import update
 
-BUILD = 'FacingWorlds-Unity2022-5.9'
+BUILD = 'FacingWorlds-Unity2022-5.9.1'
+BASELINE59 = 'FacingWorlds-Unity2022-5.9'
 BASELINE581 = 'FacingWorlds-Unity2022-5.8.1'
 BASELINE58 = 'FacingWorlds-Unity2022-5.8'
 BASELINE57 = 'FacingWorlds-Unity2022-5.7'
@@ -130,7 +131,7 @@ def managed_source(project):
     receipt=project/'UT99-installer-assets-ready.txt'
     if receipt.is_file():
         lines=receipt.read_text(encoding='utf-8-sig').splitlines()
-        if len(lines)==2 and lines[0] in (BUILD,BASELINE581,BASELINE58,BASELINE57,BASELINE56,BASELINE55,BASELINE54,BASELINE53,BASELINE52,BASELINE5,PREVIOUS) and lines[1]:
+        if len(lines)==2 and lines[0] in (BUILD,BASELINE59,BASELINE581,BASELINE58,BASELINE57,BASELINE56,BASELINE55,BASELINE54,BASELINE53,BASELINE52,BASELINE5,PREVIOUS) and lines[1]:
             return Path(lines[1])
     return None
 
@@ -142,7 +143,7 @@ def upgrade(project,source,logs,adopt=False,repairs=()):
     if (original is None and (not adopt or receipt.exists())) or (original is not None and original.resolve()!=source.resolve()):
         raise RuntimeError('Cannot verify installer ownership and source for '+str(tree))
     if not repairs: validate_assets(tree)
-    prior=[read(Path(__file__).parent/('baseline'+n+'.json')) for n in ('4','5','52','53','54','55','56','57','58','581')]
+    prior=[read(Path(__file__).parent/('baseline'+n+'.json')) for n in ('4','5','52','53','54','55','56','57','58','581','59')]
     legacy=read(Path(__file__).parent/'legacy-importers.json')
     files=dict(unitypackage.importer_files())
     changes=list(repairs)
@@ -163,7 +164,7 @@ def upgrade(project,source,logs,adopt=False,repairs=()):
             raise RuntimeError('Locally edited file preserved. Cannot auto-update '+str(dest))
         changes.append((dest,files[key]))
     if not changes and receipt.is_file() and receipt.read_text(encoding='utf-8-sig').splitlines()[0]==BUILD:
-        print('Verified installed Baseline 5.9 files.',flush=True)
+        print('Verified installed Baseline 5.9.1 files.',flush=True)
         return
     backup=logs/'before-update'
     backup.mkdir()

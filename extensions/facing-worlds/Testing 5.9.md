@@ -1,6 +1,6 @@
-# Facing Worlds 5.9 • desktop test pass
+# Facing Worlds 5.9.1 • desktop test pass
 
-This is a test build for the existing CTF-Face scene. Run the 5.9 launcher once to install the new importer, runtime, shader and audio files and extract the animation frames. The Unity refresh menu alone cannot install the update. Keep the original game available.
+This is a test build for the existing CTF-Face scene. Run the 5.9.1 launcher once to install the new importer, runtime, shader and audio files and extract the animation frames. The Unity refresh menu alone cannot install the update. Keep the original game available.
 
 ## What to check
 

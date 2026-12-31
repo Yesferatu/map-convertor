@@ -1,4 +1,4 @@
-FACING WORLDS 5.9    |    Unity editor commands
+FACING WORLDS 5.9.1    |    Unity editor commands
 
 Tools/Facing Worlds/Refresh world
     Refresh the saved scene outside Play mode. Runs the same scene setup as the

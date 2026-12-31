@@ -21,9 +21,9 @@ Shader "Unreal2Unity/Scope"
     float2 p=i.uv-.5;
     float r=length(p);
     clip(.5-r);
-    float line=min(abs(p.x),abs(p.y));
+    float axisDistance=min(abs(p.x),abs(p.y));
     float dark=1-smoothstep(.45,.47,r);
-    float mark=(1-smoothstep(.001,.002,line))*smoothstep(.006,.012,r);
+    float mark=(1-smoothstep(.001,.002,axisDistance))*smoothstep(.006,.012,r);
     return fixed4(tex2D(_MainTex,i.uv).rgb*dark*(1-mark)+float3(.8,.13,.05)*(1-smoothstep(.001,.003,r)),1);
    }
    ENDCG
