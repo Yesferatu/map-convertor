@@ -10,7 +10,7 @@ import traceback
 from pathlib import Path
 from datetime import datetime
 from .install_world import install
-from . import hud_resources, visuals, scene_setup, world_target, resume, migration
+from . import hud_resources, local_audio, visuals, scene_setup, world_target, resume, migration
 from .batch_checks import check_log, UdonImportError
 
 from .resume import BUILD, managed_source, upgrade
@@ -197,6 +197,7 @@ def main():
                 receipt.write_text(BUILD+'\n'+str(source.resolve()),encoding='utf-8')
                 poses=visuals.prepare(source,target)
                 changed=True
+            poses.update(local_audio.prepare(source,target))
             if poses: visuals.install_additions(project,poses)
             quick=not changed and not a.prepare and (project/world_target.PIN).is_file() and (project/'Library/ScriptAssemblies').is_dir()
             marker=project/'UT99-assembly-result.txt'

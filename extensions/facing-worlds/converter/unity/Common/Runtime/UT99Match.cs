@@ -169,7 +169,8 @@ public class UT99Match : UdonSharpBehaviour
             previousCarrier[team]=carriers[team];
         }
         if(previousRed!=scores[0] || previousBlue!=scores[1]) {
-            inventory.Cue(18);
+            if(previousRed!=scores[0]) inventory.Cue(18);
+            if(previousBlue!=scores[1]) inventory.Cue(26);
             inventory.Notify(previousRed!=scores[0] ? "Red captured the flag" : "Blue captured the flag");
             previousRed=scores[0]; previousBlue=scores[1];
         }

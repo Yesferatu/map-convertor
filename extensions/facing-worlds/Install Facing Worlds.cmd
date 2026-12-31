@@ -1,7 +1,7 @@
 @echo off
 setlocal
-title Facing Worlds - Baseline 5.9.1
-echo Facing Worlds - Unity 2022 - Baseline 5.9.1
+title Facing Worlds - Baseline 5.10
+echo Facing Worlds - Unity 2022 - Baseline 5.10
 echo Keep this console open until the progress window finishes.
 if not exist "%~dp0converter\start.py" goto extract
 py -3 -I -c "import sys; assert sys.version_info >= (3,8)" >nul 2>&1

@@ -17,12 +17,12 @@ def check_files():
     for name,expected in files.items():
         path=ROOT/name
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
-            raise RuntimeError('Incomplete or mixed Baseline 5.9.1 files. Extract the whole ZIP to a fresh folder. Check '+str(path))
+            raise RuntimeError('Incomplete or mixed Baseline 5.10 files. Extract the whole ZIP to a fresh folder. Check '+str(path))
 
 
 def monitor(window,tk,ttk):
     from unreal2unity.progress import PREFIX,STAGES
-    window.title('Facing Worlds   /   Installer 5.9.1')
+    window.title('Facing Worlds   /   Installer 5.10')
     window.minsize(660,425)
     window.configure(bg='#101825')
     window.columnconfigure(0,weight=1)
@@ -35,7 +35,7 @@ def monitor(window,tk,ttk):
     label(head,'Facing Worlds',(19,'bold'),'white','#101825').grid(row=0,column=0,sticky='w')
     timer=label(head,'00:00',(13,'bold'),'#83e9d3','#101825')
     timer.grid(row=0,column=1,sticky='e')
-    label(head,'UNITY 2022    /    REFRESH ACTIVE WORLD    /    BASELINE 5.9.1',(9,'bold'),'#aabdd3','#101825').grid(row=1,column=0,sticky='w')
+    label(head,'UNITY 2022    /    REFRESH ACTIVE WORLD    /    BASELINE 5.10',(9,'bold'),'#aabdd3','#101825').grid(row=1,column=0,sticky='w')
     panel=tk.Frame(window,bg='white',padx=26,pady=18)
     panel.grid(row=1,column=0,sticky='nsew')
     panel.columnconfigure(0,weight=1)
@@ -190,11 +190,11 @@ def main():
     check_files()
     sys.path.insert(0,str(ROOT))
     from unreal2unity import auto_install
-    if Path(auto_install.__file__).resolve().parent!=ROOT/'unreal2unity' or auto_install.BUILD!='FacingWorlds-Unity2022-5.9.1':
+    if Path(auto_install.__file__).resolve().parent!=ROOT/'unreal2unity' or auto_install.BUILD!='FacingWorlds-Unity2022-5.10':
         raise RuntimeError('Wrong installer module loaded.')
     if hasattr(sys.stdout,'reconfigure'):
         sys.stdout.reconfigure(errors='replace')
-    print('Baseline 5.9.1 |',ROOT,flush=True)
+    print('Baseline 5.10 |',ROOT,flush=True)
     if len(sys.argv)>1 and sys.argv[1] in ('--worker','--console'):
         del sys.argv[1]
         return auto_install.main()

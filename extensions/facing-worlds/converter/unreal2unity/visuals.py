@@ -173,6 +173,7 @@ def install_additions(project, data):
         for dest,payload in pending.items():
             if (project/'Temp/UnityLockfile').exists():
                 raise RuntimeError('Close Unity before installing the pose files.')
+            dest.parent.mkdir(parents=True, exist_ok=True)
             with dest.open('xb') as f:
                 created.append(dest)
                 f.write(payload)
@@ -180,4 +181,4 @@ def install_additions(project, data):
         for dest in created:
             dest.unlink()
         raise
-    print('Verified visual assets:',len(data),'Added:',len(created),flush=True)
+    print('Verified supplemental assets:',len(data),'Added:',len(created),flush=True)

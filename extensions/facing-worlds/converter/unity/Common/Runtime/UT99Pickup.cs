@@ -39,7 +39,11 @@ public class UT99Pickup : UdonSharpBehaviour
     public Vector3 desktopMuzzle,vrMuzzle;
     public Vector3 handOffset;
     public Vector3 handAngles;
+    public Vector3 viewShift;
+    public Vector3[] barrelFrames;
     public void SetEquipped(bool value) {
+        sideFire=false;
+        if(!value && Utilities.IsValid(muzzleVisual)) muzzleVisual.SetActive(false);
         loaded=0;
         charging=false; wasAlt=false; wasPrimary=false; guided=false;
         if(Utilities.IsValid(optic)) { optic.enabled=false; lens.SetActive(false); }
@@ -233,6 +237,124 @@ public class UT99Pickup : UdonSharpBehaviour
     private bool[] altShot=new bool[12];
     private bool[] shell=new bool[12];
     private int activeShots;
+    public Transform[] casings, marks, dust, sparks;
+    private Vector3[] brassSpeed=new Vector3[20];
+    private Vector3[] brassSpin=new Vector3[20];
+    private int[] bounceCount=new int[20];
+    private float[] brassUntil=new float[20];
+    private float[] hitUntil=new float[12];
+    private int brassIndex, markIndex;
+    private float effectsUntil, nextClink;
+    private bool sideFire;
+    private void Eject(Vector3 position,Quaternion rotation,bool vr)
+    {
+        if(casings==null || casings.Length!=20) return;
+        int i=brassIndex;
+        brassIndex=(i+1)%20;
+        var casing=casings[i];
+        var port=vr ? vrOffset+Quaternion.Euler(vrAngles)*(vrMuzzle+new Vector3(.018f,.008f,-.085f))
+                    : desktopOffset+viewShift+Quaternion.Euler(desktopAngles)*new Vector3(.018f,.041f,-.035f);
+        var offset=rotation*port;
+        RaycastHit wall;
+        if(Physics.Raycast(position,offset.normalized,out wall,offset.magnitude,1,QueryTriggerInteraction.Ignore))
+            offset=offset.normalized*Mathf.Max(0f,wall.distance-.035f);
+        casing.SetPositionAndRotation(position+offset,rotation*Quaternion.Euler(10f,76f,24f));
+        casing.gameObject.SetActive(true);
+        brassSpeed[i]=rotation*new Vector3(Random.Range(.55f,1.05f),Random.Range(3.55f,4.55f),Random.Range(1.4f,2.4f));
+        brassSpin[i]=new Vector3(Random.Range(420f,940f),Random.Range(-680f,680f),Random.Range(390f,790f));
+        bounceCount[i]=0;
+        brassUntil[i]=Time.time+3f;
+        effectsUntil=brassUntil[i];
+    }
+    private void WallStrike(Vector3 point,Vector3 normal)
+    {
+        if(marks==null || marks.Length!=12) return;
+        int i=markIndex;
+        markIndex=(i+1)%12;
+        var rotation=Quaternion.LookRotation(normal)*Quaternion.Euler(0,0,Random.Range(0f,360f));
+        marks[i].SetPositionAndRotation(point+normal*.004f,rotation);
+        sparks[i].SetPositionAndRotation(point+normal*.017f,rotation);
+        dust[i].SetPositionAndRotation(point+normal*.032f,rotation);
+        dust[i].localScale=Vector3.one*.045f;
+        sparks[i].localScale=Vector3.one*.16f;
+        marks[i].gameObject.SetActive(true);
+        sparks[i].gameObject.SetActive(true);
+        dust[i].gameObject.SetActive(true);
+        hitUntil[i]=Time.time+2f;
+        effectsUntil=Mathf.Max(effectsUntil,hitUntil[i]);
+        int soundIndex=Random.Range(0,10);
+        inventory.Cue(soundIndex==0 ? 29 : soundIndex<6 ? 15 : 28);
+    }
+    private void AdvanceBrass()
+    {
+        float dt=Mathf.Min(Time.deltaTime,.06f);
+        float remaining=0;
+        for(int i=0;i<20;i++) {
+            if(brassUntil[i]<=0) continue;
+            var casing=casings[i];
+            if(Time.time>=brassUntil[i]) {
+                casing.gameObject.SetActive(false);
+                brassUntil[i]=0;
+                continue;
+            }
+            remaining=Mathf.Max(remaining,brassUntil[i]);
+            if(bounceCount[i]>=3) continue;
+            var v=brassSpeed[i]+Vector3.down*(9.81f*dt);
+            var delta=v*dt;
+            RaycastHit hit;
+            if(Physics.Raycast(casing.position,delta.normalized,out hit,delta.magnitude+.009f,1,QueryTriggerInteraction.Ignore)) {
+                casing.position=hit.point+hit.normal*.011f;
+                float speed=-Vector3.Dot(v,hit.normal);
+                if(speed>.95f && Time.time>=nextClink) {
+                    inventory.Cue(27);
+                    nextClink=Time.time+.075f;
+                }
+                bounceCount[i]++;
+                v=Vector3.Reflect(v,hit.normal)*.42f;
+                brassSpin[i]*=.52f;
+                if(hit.normal.y>.55f && (speed<1.25f || bounceCount[i]>=3)) {
+                    bounceCount[i]=3;
+                    casing.rotation=Quaternion.FromToRotation(Vector3.up,hit.normal)*Quaternion.Euler(0,Random.Range(0f,360f),0);
+                } else if(bounceCount[i]>=3) bounceCount[i]=2;
+            } else casing.position+=delta;
+            brassSpeed[i]=v;
+            if(bounceCount[i]<3) casing.Rotate(brassSpin[i]*dt);
+        }
+        for(int i=0;i<12;i++) {
+            if(hitUntil[i]<=0) continue;
+            float age=2f-(hitUntil[i]-Time.time);
+            if(age>=2f) {
+                marks[i].gameObject.SetActive(false);
+                sparks[i].gameObject.SetActive(false);
+                dust[i].gameObject.SetActive(false);
+                hitUntil[i]=0;
+                continue;
+            }
+            remaining=Mathf.Max(remaining,hitUntil[i]);
+            if(age<.09f) sparks[i].localScale=Vector3.one*(.16f+age*1.4f);
+            else if(sparks[i].gameObject.activeSelf) sparks[i].gameObject.SetActive(false);
+            if(age<.34f) {
+                dust[i].position+=(Vector3.up+marks[i].forward)*(.26f*dt);
+                dust[i].localScale=Vector3.one*(.045f+.13f*Mathf.Sin(age*9.24f));
+            } else if(dust[i].gameObject.activeSelf) dust[i].gameObject.SetActive(false);
+        }
+        effectsUntil=remaining;
+    }
+    private void ClearBrass()
+    {
+        if(effectsUntil<=0) return;
+        for(int i=0;i<20;i++) {
+            brassUntil[i]=0;
+            casings[i].gameObject.SetActive(false);
+        }
+        for(int i=0;i<12;i++) {
+            hitUntil[i]=0;
+            marks[i].gameObject.SetActive(false);
+            dust[i].gameObject.SetActive(false);
+            sparks[i].gameObject.SetActive(false);
+        }
+        effectsUntil=0;
+    }
     private void Animate(int index,float durationSeconds)
     {
         clipIndex=index;
@@ -246,7 +368,19 @@ public class UT99Pickup : UdonSharpBehaviour
         if(!animating || motionSkins==null || clipStarts==null || clipStarts.Length<4) return;
         float t=Mathf.Clamp01((Time.time-clipTime)/clipDuration);
         float frame=clipStarts[clipIndex]+t*(clipLengths[clipIndex]-1);
-        if(t>=1 && !(charging && clipIndex==3)) { animating=false; frame=restFrame; }
+        if(weaponGroup==2 && clipIndex==2 && clipLengths.Length>=6) {
+            if(sideFire && t<.24f) frame=clipStarts[4]+(t/.24f)*(clipLengths[4]-1);
+            else if(sideFire) frame=clipStarts[2]+((t-.24f)/.76f)*(clipLengths[2]-1);
+            if(t>=1f && !wasAlt) {
+                Animate(5,.14f);
+                frame=clipStarts[5];
+            }
+        } else if(t>=1 && !(charging && clipIndex==3)) { animating=false; frame=restFrame; }
+        if(weaponGroup==2 && barrelFrames!=null && barrelFrames.Length>0) {
+            int first=Mathf.Clamp((int)frame,0,barrelFrames.Length-1);
+            int second=Mathf.Min(first+1,barrelFrames.Length-1);
+            muzzle.localPosition=Vector3.Lerp(barrelFrames[first],barrelFrames[second],frame-first);
+        }
         for(int i=0;i<motionSkins.Length;i++) if(Utilities.IsValid(motionSkins[i])) motionSkins[i].SetFloat("_Cursor",frame);
     }
     private void Sound(bool alternate)
@@ -269,6 +403,7 @@ public class UT99Pickup : UdonSharpBehaviour
     }
     public void ResetShots()
     {
+        ClearBrass();
         beacon=false; guided=false; activeShots=0; nextTest=0; recoilAt=-1;
         for(int i=0;i<12;i++) {
             airborne[i]=false;
@@ -293,6 +428,13 @@ public class UT99Pickup : UdonSharpBehaviour
             Vector3 angles=vr?vrAngles:desktopAngles;
             if(!vr) {
                 SampleMotion();
+                if(weaponGroup==2) {
+                    offset+=viewShift;
+                    float snap=kick*kick;
+                    offset.y+=.006f*snap;
+                    offset.z-=.011f*snap;
+                    angles.x-=snap*(clipIndex==2?1.3f:2.8f);
+                }
                 float pace=Mathf.Clamp01(p.GetVelocity().magnitude*.24f);
                 offset+=new Vector3(Mathf.Sin(Time.time*9f)*.006f,Mathf.Sin(Time.time*18f)*.004f,0)*pace;
                 if(Utilities.IsValid(optic) && optic.enabled) {
@@ -308,6 +450,7 @@ public class UT99Pickup : UdonSharpBehaviour
     }
     private void Update()
     {
+        if(effectsUntil>0f) AdvanceBrass();
         if (!localStarter && held && Utilities.IsValid(weaponModel) && Utilities.IsValid(Networking.LocalPlayer) && !Networking.LocalPlayer.IsUserInVR())
         {
             if (!desktopAdjusted) { originalModelPosition=weaponModel.localPosition; originalModelRotation=weaponModel.localRotation; desktopAdjusted=true; }
@@ -540,6 +683,7 @@ public class UT99Pickup : UdonSharpBehaviour
         }
         nextTest=Time.time+interval;
         Sound(alternate);
+        if(weaponGroup==2) sideFire=alternate && (!animating || clipIndex!=2);
         Animate(alternate?2:1,Mathf.Min(interval,.46f));
         var pose=p.GetTrackingData(p.IsUserInVR()?VRCPlayerApi.TrackingDataType.RightHand:VRCPlayerApi.TrackingDataType.Head);
         var forward=pose.rotation*Vector3.forward;
@@ -551,6 +695,12 @@ public class UT99Pickup : UdonSharpBehaviour
             Vector3 end;
             var dir=(forward+Random.insideUnitSphere*spread).normalized;
             bool hit=Trace(pose.position,dir,distance,out end);
+            if(weaponGroup==2) {
+                Eject(pose.position,pose.rotation,p.IsUserInVR());
+                if(hit && traceWall) WallStrike(end,traceNormal);
+                else if(hit) Impact(end);
+                return;
+            }
             if(weaponGroup!=1) DrawShot(origin,end);
             if(hit) {
                 if(weaponGroup==4 && Utilities.IsValid(impactVisual)) impactVisual.transform.localScale=Vector3.one*.12f;

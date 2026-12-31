@@ -102,6 +102,26 @@ namespace Unreal2Unity
                     return map;
                 });
             }
+            internal Vector3[] Barrel(Transform model,Transform gun)
+            {
+                float front=float.MinValue, back=float.MaxValue;
+                for(int w=0;w<width;w++) {
+                    float z=points[rest*width+w].z;
+                    front=Mathf.Max(front,z);
+                    back=Mathf.Min(back,z);
+                }
+                var result=new Vector3[height];
+                int count=0;
+                for(int w=0;w<width;w++) {
+                    if(points[rest*width+w].z<front-(front-back)*.028f) continue;
+                    count++;
+                    for(int frame=0;frame<height;frame++) result[frame]+=points[frame*width+w];
+                }
+                if(count==0) throw new InvalidDataException("Missing Enforcer muzzle vertices");
+                for(int frame=0;frame<height;frame++)
+                    result[frame]=gun.InverseTransformPoint(model.TransformPoint(result[frame]/count));
+                return result;
+            }
             internal Mesh Bind(Mesh original,string key)
             {
                 if(AssetDatabase.GetAssetPath(original)==Folder+key+"View.asset") return original;
@@ -142,6 +162,10 @@ namespace Unreal2Unity
                 if(!renderer || !filter.sharedMesh) continue;
                 Undo.RecordObject(filter,Op); Undo.RecordObject(renderer,Op);
                 filter.sharedMesh=frames.Bind(filter.sharedMesh,key+"_"+part++);
+                if(gun && gun.weaponGroup==2) {
+                    gun.barrelFrames=frames.Barrel(filter.transform,gun.transform);
+                    filter.sharedMesh=Sleeve(filter.sharedMesh);
+                }
                 var slots=renderer.sharedMaterials;
                 for(int j=0;j<slots.Length;j++) {
                     var old=slots[j];
@@ -171,9 +195,117 @@ namespace Unreal2Unity
                 var load=frames.Clip("Charging","Pull","Load1","Loading","Load","Wind");
                 gun.clipStarts=new int[]{select.x,fire.x,alt.x,load.x};
                 gun.clipLengths=new int[]{select.y,fire.y,alt.y,load.y};
+                if(gun.weaponGroup==2) {
+                    var enter=frames.Clip("T1");
+                    var exit=frames.Clip("T2");
+                    if(enter.y<2 || exit.y<2 || alt.y<2) throw new InvalidDataException("Missing Enforcer alternate animation");
+                    gun.clipStarts=new int[]{select.x,fire.x,alt.x,load.x,enter.x,exit.x};
+                    gun.clipLengths=new int[]{select.y,fire.y,alt.y,load.y,enter.y,exit.y};
+                }
                 if(fire.y<2 || select.y<2) throw new InvalidDataException("Missing fire/select sequence on "+key);
             }
             return frames.height;
+        }
+        static Mesh Sleeve(Mesh source)
+        {
+            // Only the open ring at the back of the desktop arm needs extending.
+            return Asset("Enforcer510Sleeve.asset",()=>{
+                var copy=Object.Instantiate(source);
+                var vertices=copy.vertices;
+                float min=vertices.Min(v=>v.z), span=vertices.Max(v=>v.z)-min;
+                int moved=0;
+                for(int i=0;i<vertices.Length;i++) {
+                    if(vertices[i].z>min+.075f*span) continue;
+                    vertices[i]+=new Vector3(.04f,-.58f,-.24f)*span;
+                    moved++;
+                }
+                if(moved<3 || moved>=vertices.Length || span<=0)
+                    throw new InvalidDataException("Cannot identify Enforcer sleeve edge");
+                var bounds=source.bounds;
+                foreach(var vertex in vertices) bounds.Encapsulate(vertex);
+                copy.vertices=vertices;
+                copy.bounds=bounds;
+                return copy;
+            });
+        }
+        static Mesh Disc(string name,Color center,Color rim,int rays)
+        {
+            return Asset(name+"510.asset",()=>{
+                const int n=48;
+                var points=new Vector3[n+1];
+                var colors=new Color[n+1];
+                var triangles=new int[n*3];
+                colors[0]=center;
+                for(int i=0;i<n;i++) {
+                    float angle=i*2f*Mathf.PI/n;
+                    float r=rays>0 && i%(n/rays)!=0 ? .32f : 1f;
+                    points[i+1]=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0)*r;
+                    colors[i+1]=rim;
+                    triangles[3*i+1]=i+1;
+                    triangles[3*i+2]=1+(i+1)%n;
+                }
+                var mesh=new Mesh();
+                mesh.vertices=points; mesh.colors=colors; mesh.uv=new Vector2[n+1];
+                mesh.triangles=triangles; mesh.RecalculateBounds();
+                return mesh;
+            });
+        }
+        static Transform Graphic(Transform parent,string name,Mesh mesh,Material mat,float radius)
+        {
+            var obj=Child(parent,name);
+            Part<MeshFilter>(obj).sharedMesh=mesh;
+            var renderer=Part<MeshRenderer>(obj);
+            renderer.sharedMaterial=mat;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows=false;
+            obj.transform.localScale=Vector3.one*radius;
+            return obj.transform;
+        }
+        static void Enforcer(UT99Pickup gun,Transform pool)
+        {
+            const string dir=Common+"WeaponBaseline/Botpack/";
+            var shell=AssetDatabase.LoadAssetAtPath<GameObject>(dir+"Models/Shellc.obj");
+            var skin=AssetDatabase.LoadAssetAtPath<Texture2D>(dir+"Textures/Shellcase1.png");
+            if(!shell || !skin) throw new InvalidDataException("Missing Shellc.obj or Shellcase1.png in "+dir);
+            var filter=shell.GetComponentInChildren<MeshFilter>(true);
+            if(!filter || !filter.sharedMesh || filter.sharedMesh.bounds.size.z<=0)
+                throw new InvalidDataException("Invalid Shellc casing mesh");
+            var sprite=Shader.Find("Sprites/Default");
+            var solid=Shader.Find("Unlit/Texture");
+            if(!sprite || !solid) throw new InvalidDataException("Missing Unity sprite or unlit texture shader");
+            var brass=Asset("Brass510.mat",()=>new Material(solid));
+            brass.mainTexture=skin;
+            var fx=Asset("Pistol510.mat",()=>new Material(sprite));
+            gun.casings=new Transform[20];
+            for(int i=0;i<gun.casings.Length;i++) {
+                var casing=Graphic(pool,"Brass "+i,filter.sharedMesh,brass,.058f/filter.sharedMesh.bounds.size.z);
+                casing.gameObject.SetActive(false);
+                gun.casings[i]=casing;
+            }
+            gun.viewShift=new Vector3(.012f,-.013f,-.045f);
+            gun.desktopMuzzle=gun.barrelFrames[gun.restFrame];
+            gun.muzzle.localPosition=gun.desktopMuzzle;
+            if(gun.muzzleVisual) Undo.DestroyObjectImmediate(gun.muzzleVisual);
+            var flash=Child(gun.muzzle,"Flash").transform;
+            Graphic(flash,"Glow",Disc("Glow",new Color(1,.7f,.08f,.95f),new Color(1,.32f,0,0),0),fx,.094f);
+            var star=Graphic(flash,"Core",Disc("Core",new Color(1,1,.87f,1),new Color(1,.62f,.04f,0),12),fx,.122f);
+            star.localPosition=Vector3.back*.002f;
+            gun.muzzleVisual=flash.gameObject;
+            gun.muzzleVisual.SetActive(false);
+            var mark=Disc("Mark",new Color(.06f,.04f,.02f,.96f),new Color(.12f,.09f,.06f,.12f),0);
+            var smoke=Disc("Dust",new Color(.69f,.64f,.56f,.53f),new Color(.55f,.51f,.48f,0),0);
+            var sparks=Disc("Sparks",new Color(1,.93f,.53f,1),new Color(1,.48f,.03f,0),8);
+            gun.marks=new Transform[12]; gun.dust=new Transform[12]; gun.sparks=new Transform[12];
+            for(int i=0;i<gun.marks.Length;i++) {
+                gun.marks[i]=Graphic(pool,"Mark "+i,mark,fx,.046f);
+                gun.dust[i]=Graphic(pool,"Dust "+i,smoke,fx,.09f);
+                gun.sparks[i]=Graphic(pool,"Sparks "+i,sparks,fx,.17f);
+                gun.marks[i].gameObject.SetActive(false);
+                gun.dust[i].gameObject.SetActive(false);
+                gun.sparks[i].gameObject.SetActive(false);
+            }
+            gun.shotLine.enabled=false;
+            EditorUtility.SetDirty(gun.shotLine);
         }
         static void Scope(UT99Pickup gun,Shader scopeShader)
         {
@@ -202,16 +334,61 @@ namespace Unreal2Unity
             gun.optic=camera; gun.lens=lens;
         }
         static readonly string[] Events={
-            "Step|Footstep1|Stone1|Step1","Jump|Jump1|MaleJump","Land|Land1|LandGrunt","Hurt|Injur1|Pain1","Death|Death1",
-            "Spawn|Respawn|RespawnSound","Weapon|WeaponPickup|WeaponPick","Ammo|AmmoPick|AmmoPickup","Health|HealthPick|HealthPickup","Armor|ArmorPick|ArmorPickup",
-            "Power|AmpPickup|UDamagePickup","Switch|Selecting|WeaponSwitch","Empty|DryFire","Travel|Teleport|Translocate","Blast|Explode1|Explosion1",
-            "Impact|Ricochet|Ricochet1","Taken|FlagTaken","Return|FlagReturn|FlagReturned","Score|FlagCapture|Capture",
-            "Pistol|EnforcerFire|AutoFire","Auto|M2AltFire","Pulse|PulseBolt","Launch|Rockfire|RocketFire","Charge|ImpactLoop","Load|EightLoad","Blade|BladeFire"
+            "Step|stone02|Footstep1|Stone1|Step1","Jump|Jump1|MaleJump","Land|land01|MLand3|Land1|LandGrunt",
+            "Hurt|injurM04|Injur1|Pain1","Death|deathc1|Death1","Spawn|Resp2A|RespawnSound2|Respawn",
+            "Weapon|WeaponPickup|WeaponPick|GenPickSnd","Ammo|AmmoPick|AmmoPickup","Health|UTHealth|HealthPick|HealthPickup",
+            "Armor|ArmorUT|ArmorPick|ArmorPickup","Power|AmpPickup|UDamagePickup","Switch|Cocking|Selecting|WeaponSwitch",
+            "Empty|Click|DryFire","Travel|Teleport|Teleprt|TeleportSound|Translocate|ReturnTarget",
+            "Blast|Expl04|Explg02|Explode1|Explosion1","Impact|Impact1|Ricochet|Ricochet1",
+            "Taken|flagtaken","Return|ReturnSound|FlagReturn|FlagReturned","Score|CaptureSound2|FlagCapture|Capture",
+            "Pistol|E_Shot|EnforcerFire|AutoFire","Auto|M2RegFire|M2AltFire","Pulse|PulseBolt",
+            "Launch|Ignite|Rockfire|RocketFire","Charge|ImpactLoop","Load|Loading|EightLoad|BarrelMove",
+            "Blade|StartBlade|BladeFire|RazorAlt","Blue capture|CaptureSound3","Casing|Shell2",
+            "Second impact|Impact2","Ricochet|Ricochet"
         };
+        internal static string[] SoundFolders()
+        {
+            return new[]{Common+"WeaponBaseline/Botpack/Audio",Common+"Audio510",Common+"Audio"}
+                .Where(d=>AssetDatabase.IsValidFolder(d)).ToArray();
+        }
+        static AudioClip Resolve(ILookup<string,string> groups,IEnumerable<string> names)
+        {
+            foreach(var name in names) foreach(var path in groups[name]) {
+                var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if(clip) return clip;
+            }
+            return null;
+        }
+        static AudioSource BindSound(UT99Pickup gun,AudioSource source,string name,AudioClip clip)
+        {
+            if(!clip) return source;
+            if(!source) source=Part<AudioSource>(Child(gun.transform,name));
+            Undo.RecordObject(source,Op);
+            source.clip=clip;
+            source.playOnAwake=false;
+            source.spatialBlend=0;
+            EditorUtility.SetDirty(source);
+            return source;
+        }
+        static void WeaponAudio(UT99Pickup gun,ILookup<string,string> groups)
+        {
+            string primary=null, alternate=null;
+            switch(gun.weaponGroup) {
+                case 2: primary="E_Shot"; alternate="E_Shot"; break;
+                case 3: primary="GelShot"; alternate="GelShot"; break;
+                case 6: primary="StartBlade"; alternate="RazorAlt"; break;
+                case 8: primary="shot1"; alternate="Explode1"; break;
+                case 9: primary="Ignite"; alternate="EightAltFire"; break;
+                default: return;
+            }
+            gun.primaryAudio=BindSound(gun,gun.primaryAudio,"Primary audio",Resolve(groups,new[]{primary}));
+            gun.alternateAudio=gun.weaponGroup==2 ? gun.primaryAudio :
+                BindSound(gun,gun.alternateAudio,"Alternate audio",Resolve(groups,new[]{alternate}));
+        }
         static int Audio(UT99Player player)
         {
-            var dir=Common+"WeaponBaseline/Botpack/Audio";
-            var clips=AssetDatabase.FindAssets("t:AudioClip",new[]{dir}).Select(AssetDatabase.GUIDToAssetPath)
+            var groups=SoundFolders().SelectMany(dir=>AssetDatabase.FindAssets("t:AudioClip",new[]{dir})
+                .Select(AssetDatabase.GUIDToAssetPath).OrderBy(p=>p,StringComparer.OrdinalIgnoreCase))
                 .ToLookup(p=>Path.GetFileNameWithoutExtension(p),StringComparer.OrdinalIgnoreCase);
             int local=0;
             player.eventSource=Part<AudioSource>(Child(player.transform,"Local effects"));
@@ -219,13 +396,22 @@ namespace Unreal2Unity
             player.cues=new AudioClip[Events.Length];
             for(int i=0;i<Events.Length;i++) {
                 string[] names=Events[i].Split('|');
-                var path=names.Skip(1).SelectMany(n=>clips[n]).FirstOrDefault();
-                var clip=path!=null ? AssetDatabase.LoadAssetAtPath<AudioClip>(path) : null;
+                var clip=Resolve(groups,names.Skip(1));
                 if(clip) local++;
-                else clip=AssetDatabase.LoadAssetAtPath<AudioClip>(Common+"Audio59/"+names[0]+".wav");
-                if(!clip) throw new InvalidDataException("Missing audio cue "+names[0]);
+                else if((i>=16 && i<=19) || i==26)
+                    throw new InvalidDataException("Missing Botpack sound "+names[1]+". Check the WeaponBaseline/Botpack/Audio export.");
+                else {
+                    string fallback=i>27?"Impact":names[0];
+                    clip=AssetDatabase.LoadAssetAtPath<AudioClip>(i==27 ? Common+"Brass510.wav" : Common+"Audio59/"+fallback+".wav");
+                    if(!clip) throw new InvalidDataException("Missing audio cue "+names[0]);
+                    Debug.LogWarning("[Face5.10] Generated fallback for "+names[0]+" ("+names[1]+")");
+                }
                 player.cues[i]=clip;
-                Debug.Log("[Face5.9] "+names[0]+" uses "+AssetDatabase.GetAssetPath(clip));
+                Debug.Log("[Face5.10] "+names[0]+" uses "+AssetDatabase.GetAssetPath(clip));
+            }
+            foreach(var gun in player.inventoryWeapons) {
+                Undo.RecordObject(gun,Op);
+                WeaponAudio(gun,groups);
             }
             return local;
         }
@@ -286,6 +472,7 @@ namespace Unreal2Unity
                 count+=Animate(gun.weaponModel,gun.itemName,gun,0,motionShader);
                 if(gun.weaponGroup==10) Scope(gun,scopeShader);
                 var pool=Child(Child(root,"Facing 59 projectiles").transform,gun.itemName).transform;
+                if(gun.weaponGroup==2) Enforcer(gun,pool);
                 if(!gun.launcher && (gun.projectileSpeed>0 || gun.weaponGroup==4)) {
                     gun.volley=new GameObject[12];
                     for(int i=0;i<gun.volley.Length;i++) {
@@ -308,7 +495,7 @@ namespace Unreal2Unity
             Unreal2UnityPickupImporter.Save(player);
             int lamps=Lights(root,player);
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-            return $"5.9 | {count} frames across 12 views and 2 flags. {lamps} torch lights and 2 base lights. {originals} local game cues, {Events.Length-originals} generated cues.";
+            return $"5.10 | {count} frames across 12 views and 2 flags. {lamps} torch lights and 2 base lights. {originals} local game cues, {Events.Length-originals} generated cues.";
         }
     }
 }

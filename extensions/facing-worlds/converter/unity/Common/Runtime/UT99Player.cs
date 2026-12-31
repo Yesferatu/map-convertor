@@ -16,7 +16,7 @@ public class UT99Player : UdonSharpBehaviour
     {
         if(!Playing() || !Utilities.IsValid(eventSource) || cues==null || id<0 || id>=cues.Length || !Utilities.IsValid(cues[id])) return;
         if(id==3) { if(Time.time<lastHurt) return; lastHurt=Time.time+.19f; }
-        float volume=id==0 ? .24f : (id==15 ? .23f : .62f);
+        float volume=id==0 ? .24f : (id==15 || id==27 || id==28 || id==29 ? .23f : .62f);
         eventSource.PlayOneShot(cues[id],volume);
     }
     private void MovementAudio(VRCPlayerApi p)
