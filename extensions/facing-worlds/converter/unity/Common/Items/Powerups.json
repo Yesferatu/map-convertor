@@ -1,0 +1,4 @@
+{"items":[
+  {"name":"UDamage","kind":"amp","amount":3,"duration":30,"respawn":120},
+  {"name":"UT_Jumpboots","kind":"boots","amount":3,"respawn":30}
+]}

@@ -1,0 +1,5 @@
+{"items":[
+  {"name":"ThighPads","kind":"armor","amount":50,"percent":50,"respawn":30},
+  {"name":"Armor2","kind":"armor","amount":100,"percent":75,"respawn":30},
+  {"name":"UT_ShieldBelt","kind":"armor","amount":150,"percent":100,"respawn":60}
+]}

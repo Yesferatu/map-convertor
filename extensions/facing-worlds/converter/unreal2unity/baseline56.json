@@ -1,0 +1,19 @@
+{
+  "Common/Runtime/UT99AutoPickup.cs": "6adaec795bfe9d0b99331168826b2a5ec37500408583c34ade150fd332e23c66",
+  "Common/Runtime/UT99DesktopHUD.cs": "8ca5ceceab07c0d12a5327df5ccbf338fca58d5414b6823aa6c66930ef3fbe65",
+  "Common/Runtime/UT99Match.cs": "cbf5371dc765cefea7a096604963e94125c8ff777451239e11d165c35c9f44f1",
+  "Common/Runtime/UT99Pickup.cs": "24fd0deb3535192ec9f41d520039df8a3fd0fa6563d0daa6c544be2fbe2aa783",
+  "Common/Runtime/UT99Player.cs": "3db9300a843cd3d0f5663cc4244903fc67f318a0b84dee66761397428c277ff1",
+  "Editor/UT99VisualRepair.cs": "2b96c35ef004456ba971c3a26ffb6e8bfade7d33a8255a84338f89ed030ddf76",
+  "Editor/Unreal2UnityBspImporter.cs": "95a19ed007ba24a40b53310882325000e01f4520df266159c4907c48d320d80f",
+  "Editor/Unreal2UnityCatalogImporter.cs": "2cdab0abda65a17db278a19e4b384d2620432c36c5aad5fb4acde9739109ab8e",
+  "Editor/Unreal2UnityFlameImporter.cs": "15e69ed05baca4b320c99dec986d0122608d5923041866d6aa95de84d4d37bed",
+  "Editor/Unreal2UnityHudImporter.cs": "203e2346a4a864c57823b7feedfe397efdc030b23cece1de0610f65852ca72c2",
+  "Editor/Unreal2UnityImporter.cs": "94db35020ec19a65b7681c1e90274b35fdaeb89fb0e2ad92599ee82dcc840127",
+  "Editor/Unreal2UnityInteractionImporter.cs": "44c51f3baff34bb6d420ae67d99d240c620ba64fd2e4c77be26de1dca15cd5c7",
+  "Editor/Unreal2UnityPickupImporter.cs": "3fd409847a49c2002529f9b96fd54487ba93f0bcfc630533b816c2a901d6390a",
+  "Unreal2UnityPortal.cs": "5a179ffbf5cd35ec7530df77687e3b0f399737fb92269cd4a9343ebeb3c6ff4b",
+  "Editor/Unreal2UnitySkinImporter.cs": "41cab781fe4bb328ebbde41ee0289f2b14b3e70a949830e1d493326e78ad864a",
+  "Editor/Unreal2UnityVRChatImporter.cs": "d54ced9e4da1624358ff98e79ade1d5b4b7494fabcbd45d0fff445b51ac12a9c",
+  "Editor/Unreal2UnityWorldInstallerImporter.cs": "64fd161d93de13b4031085ccc1d2f130ae1a3ea97e8bb359946c42989cf29f32"
+}

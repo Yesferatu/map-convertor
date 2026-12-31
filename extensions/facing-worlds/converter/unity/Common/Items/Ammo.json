@@ -1,0 +1,13 @@
+{"items":[
+  {"name":"BulletBox","kind":"ammo","pool":"Rifle","amount":10,"cap":50,"respawn":30},
+  {"name":"RifleShell","kind":"ammo","pool":"Rifle","amount":1,"cap":50,"respawn":30},
+  {"name":"ShockCore","kind":"ammo","pool":"Shock","amount":10,"cap":50,"respawn":30},
+  {"name":"RocketPack","kind":"ammo","pool":"Rockets","amount":12,"cap":48,"respawn":30},
+  {"name":"BladeHopper","kind":"ammo","pool":"Blades","amount":25,"cap":75,"respawn":30},
+  {"name":"Miniammo","kind":"ammo","pool":"Bullets","amount":50,"cap":199,"respawn":30},
+  {"name":"EClip","kind":"ammo","pool":"Bullets","amount":20,"cap":199,"respawn":30},
+  {"name":"PAmmo","kind":"ammo","pool":"Pulse","amount":25,"cap":199,"respawn":30},
+  {"name":"FlakAmmo","kind":"ammo","pool":"Flak","amount":10,"cap":50,"respawn":30},
+  {"name":"BioAmmo","kind":"ammo","pool":"Bio","amount":25,"cap":100,"respawn":30},
+  {"name":"WarHeadAmmo","kind":"ammo","pool":"Warhead","amount":1,"cap":2,"respawn":60}
+]}

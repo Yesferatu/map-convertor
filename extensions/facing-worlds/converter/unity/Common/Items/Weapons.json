@@ -1,0 +1,16 @@
+{"items":[
+  {"name":"SniperRifle","kind":"weapon","pool":"Rifle","amount":8,"respawn":30},
+  {"name":"ShockRifle","kind":"weapon","pool":"Shock","amount":20,"respawn":30},
+  {"name":"UT_Eightball","kind":"weapon","pool":"Rockets","amount":6,"respawn":30},
+  {"name":"Ripper","kind":"weapon","pool":"Blades","amount":15,"respawn":30},
+  {"name":"WarheadLauncher","kind":"weapon","pool":"Warhead","amount":1,"respawn":60},
+  {"name":"Enforcer","kind":"weapon","pool":"Bullets","amount":30,"respawn":30},
+  {"name":"DoubleEnforcer","kind":"weapon","pool":"Bullets","amount":30,"respawn":30},
+  {"name":"MiniGun2","kind":"weapon","pool":"Bullets","amount":50,"respawn":30},
+  {"name":"PulseGun","kind":"weapon","pool":"Pulse","amount":60,"respawn":30},
+  {"name":"UT_FlakCannon","kind":"weapon","pool":"Flak","amount":10,"respawn":30},
+  {"name":"UT_BioRifle","kind":"weapon","pool":"Bio","amount":25,"respawn":30},
+  {"name":"SuperShockRifle","kind":"unlimited","respawn":30},
+  {"name":"ImpactHammer","kind":"unlimited","respawn":30},
+  {"name":"ChainSaw","kind":"unlimited","respawn":30}
+]}

@@ -1,0 +1,7 @@
+{
+  "portalMarkers": true,
+  "flameParticles": true,
+  "pickupTestStation": false,
+  "buildPickupPrefabs": true,
+  "playerStart": ""
+}

@@ -1,0 +1,38 @@
+FACING WORLDS 5.8.1    |    Unity editor commands
+
+Tools/Facing Worlds/Refresh world
+    Refresh the saved scene outside Play mode. Runs the same scene setup as the
+    launcher, with the last installed options. It does not replace the map root,
+    download releases, extract content or import a second copy of the level.
+
+Tools/Facing Worlds/Give all weapons (Play Mode)
+    For testing only. Enter the arena and run it in ClientSim to grant the
+    local inventory. The installer never gives players this inventory by default.
+
+What happened to the previous 16 menu commands?
+
+Create test world, Import scene.json, Import as VRChat world and Upgrade selected
+level are now one operation. It imports the level once, then updates it in place.
+Scene setup detects the descriptor, validates the world link, selects a grounded
+arena spawn, looks up the music and builds or checks the inventory and HUD.
+An existing descriptor keeps its spawn list and settings.
+
+Repair pickup textures and Install desktop HUD and auto pickups run as part of
+setup. The installer checks both flags, bot, team starts, 12 weapon slots,
+models, HUD selection frames, ammo, desktop overlay and VR canvas. It adds
+rocket exhaust to the launcher pool. Existing complete gameplay objects are
+reused. An incomplete or conflicting setup can stop validation.
+
+Repair sky and mark teleporters, Repair Facing Worlds sky, Mark linked
+teleporters and Apply flame particles are automatic. Unknown sky geometry is
+preserved and reported. Visual effects use the installed map data. The old
+Remove teleporter markers and Restore original flames actions are available
+through the portalMarkers and flameParticles switches.
+
+Build pickup prefabs from catalog runs automatically. Existing prefab paths are
+reused and missing entries are created. Set selected PlayerStart uses the
+playerStart setting on initial import. Add pickup test station is controlled
+by pickupTestStation. Give all weapons remains an explicit Play mode command.
+
+Check setup-report.txt for results and any REVIEW lines. See BuildBatch.unity.log
+for import warnings. In-editor reports are under Logs/FacingWorlds in the project.

@@ -1,0 +1,5 @@
+{"items":[
+  {"name":"MedBox","kind":"health","amount":20,"cap":100,"respawn":20},
+  {"name":"HealthVial","kind":"health","amount":5,"cap":199,"respawn":30},
+  {"name":"HealthPack","kind":"health","amount":100,"cap":199,"respawn":100}
+]}

@@ -1,0 +1,12 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+*.u
+*.unr
+*.uax
+*.utx
+*.umx
+*.unity
+*.unitypackage
+*.log
+*.mp4

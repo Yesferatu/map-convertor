@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "name": "SuperShockCore",
+      "kind": "ammo",
+      "pool": "Shock",
+      "amount": 10,
+      "cap": 50,
+      "respawn": 30
+    },
+    {
+      "name": "UT_Invisibility",
+      "kind": "stealth",
+      "amount": 1,
+      "duration": 30,
+      "respawn": 120
+    },
+    {
+      "name": "UT_Stealth",
+      "kind": "stealth",
+      "amount": 1,
+      "duration": 30,
+      "respawn": 120
+    },
+    {
+      "name": "Translocator",
+      "kind": "unlimited",
+      "respawn": 30
+    }
+  ]
+}
